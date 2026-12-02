@@ -419,7 +419,7 @@ interface StoreContextValue extends State {
   markSaved: () => void;
   openProject: (id: string) => void;
   closeProject: () => void;
-  createProject: (title?: string) => Promise<boolean>;
+  createProject: (title?: string, lyrics?: LyricLine[]) => Promise<boolean>;
   importProject: (project: Project, audioFile: File | null, external?: boolean) => Promise<boolean>;
   saveProjectFile: (id?: string) => Promise<boolean>;
   trimRecentProjects: () => Promise<void>;
@@ -749,13 +749,16 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
     []
   );
   const closeProject = useCallback(() => dispatch({ type: 'CLOSE_PROJECT' }), []);
-  const createProject = useCallback(async (title?: string) => {
+  const createProject = useCallback(async (title?: string, lyrics?: LyricLine[]) => {
     if (admissionBusy.current) return false;
     admissionBusy.current = true;
     try {
       const ids = await requestCapacity(MAX_RECENT_PROJECTS - 1);
       if (!ids) return false;
-      const project = { id: genId(), settings: { ...createDefaultProjectSettings(), ...(title ? { title } : {}) } };
+      const settings = createDefaultProjectSettings();
+      if (title) settings.title = title;
+      if (lyrics) settings.lyrics = lyrics;
+      const project = { id: genId(), settings };
       await commitAdmission(project, ids, { draft: true });
       return true;
     } finally { admissionBusy.current = false; resumePersistence(); }

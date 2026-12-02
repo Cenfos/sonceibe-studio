@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
+import { parseTxtLyrics } from '@/lib/lyrics-utils';
+import { toast } from 'sonner';
 import { HomePage } from '@/components/home/home-page';
 import { StudioLayout } from '@/components/studio/studio-layout';
 import { MobileStudioWizard } from '@/components/mobile/mobile-studio-wizard';
@@ -33,10 +35,52 @@ function usePhoneStudio(): boolean | null {
 }
 
 export function AppShell() {
-  const { currentPage, currentProject, closeProject, updateSettings } = useStore();
+  const { currentPage, currentProject, closeProject, createProject, updateSettings } = useStore();
   const isPhone = usePhoneStudio();
   const onHome = currentPage === 'home' || !currentProject;
   const previousProjectId = useRef<string | null>(null);
+
+  const lyricImports = useRef(new Map<string, 'pending' | 'done' | 'error'>());
+  useEffect(() => {
+    const sourceOrigin = 'https://son-ceibe-letras.vercel.app';
+
+    async function importSong(event: MessageEvent) {
+      const sender = window.opener as Window | null;
+      if (!sender || event.source !== sender || event.origin !== sourceOrigin) return;
+      const data = event.data;
+      if (data?.type !== 'sonceibe:import-txt' ||
+          typeof data.id !== 'string' || !/^[0-9a-f-]{36}$/i.test(data.id) ||
+          typeof data.title !== 'string' || data.title.length > 160 ||
+          typeof data.lyrics !== 'string' || data.lyrics.length > 200000) return;
+
+      function reply(result: 'done' | 'error') {
+        sender?.postMessage({ type: 'sonceibe:import-txt:' + result, id: data.id }, sourceOrigin);
+      }
+
+      const previous = lyricImports.current.get(data.id);
+      if (previous) {
+        if (previous !== 'pending') reply(previous);
+        return;
+      }
+      lyricImports.current.set(data.id, 'pending');
+      let result: 'done' | 'error' = 'error';
+      try {
+        const lines = parseTxtLyrics(data.lyrics, 0);
+        if (!lines.some(line => line.text.trim())) throw new Error('La letra está vacía.');
+        if (await createProject(data.title.trim() || undefined, lines)) {
+          result = 'done';
+          toast.success('Letra cargada. Ya puedes añadir el MP3.');
+        }
+      } catch {
+        toast.error('No se pudo importar la letra desde Pensando en Galego.');
+      }
+      lyricImports.current.set(data.id, result);
+      reply(result);
+    }
+
+    window.addEventListener('message', importSong);
+    return () => window.removeEventListener('message', importSong);
+  }, [createProject]);
 
   useEffect(() => {
     const projectId = currentProject?.id ?? null;
