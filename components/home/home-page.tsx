@@ -134,6 +134,11 @@ export function HomePage() {
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Button size="lg" onClick={handleCreateProject} className="gap-2"><Plus className="h-5 w-5" />Nuevo Proyecto</Button>
+            <Button size="lg" variant="outline" className="gap-2" asChild>
+              <a href="https://son-ceibe-letras.vercel.app/" target="_blank" rel="noopener noreferrer">
+                <ExternalLink className="h-5 w-5" aria-hidden="true" />Crear letras
+              </a>
+            </Button>
             <Button size="lg" variant="outline" className="gap-2" disabled={!pickerReady} onClick={openFromDevice}><FolderOpen className="h-5 w-5" />Abrir proyecto .scs</Button>
             <input ref={importInputRef} type="file" aria-label="Archivo de proyecto .scs" accept=".scs,application/json" className="hidden" onChange={handleProjectImport} />
           </div>
