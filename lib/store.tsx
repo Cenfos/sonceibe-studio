@@ -17,6 +17,7 @@ import type {
   ProjectSettings,
   LyricLine,
   BackgroundConfig,
+  BackgroundImageClip,
   TextStyle,
   AnimationConfig,
   EffectsConfig,
@@ -53,6 +54,7 @@ type Action =
   | { type: 'DELETE_PROJECT'; id: string }
   | { type: 'UPDATE_SETTINGS'; settings: Partial<ProjectSettings> }
   | { type: 'UPDATE_BACKGROUND'; background: Partial<BackgroundConfig> }
+  | { type: 'ADD_PHOTO_CLIP'; projectId: string; clip: BackgroundImageClip }
   | { type: 'UPDATE_TEXT'; text: Partial<TextStyle> }
   | { type: 'UPDATE_ANIMATION'; animation: Partial<AnimationConfig> }
   | { type: 'UPDATE_EFFECTS'; effects: Partial<EffectsConfig> }
@@ -184,6 +186,13 @@ function reducer(state: State, action: Action): State {
       return applyToSettings(state, (s) => ({
         ...s,
         background: { ...s.background, ...action.background },
+      }));
+
+    case 'ADD_PHOTO_CLIP':
+      if (state.currentProjectId !== action.projectId) return state;
+      return applyToSettings(state, (s) => ({
+        ...s,
+        background: { ...s.background, photoClips: [...(s.background.photoClips ?? []), action.clip] },
       }));
 
     case 'UPDATE_TEXT':
@@ -376,7 +385,7 @@ function snapshotReason(action: Action): string | null {
     case 'REPLACE_IN_LYRICS': return 'Antes de cambiar o sincronizar la letra';
     case 'UPDATE_LYRIC': case 'ADD_LYRIC': case 'DELETE_LYRIC':
     case 'MOVE_LYRIC': case 'DUPLICATE_LYRIC': return 'Antes de editar la letra';
-    case 'UPDATE_BACKGROUND': return 'Antes de cambiar fotos o fondo';
+    case 'UPDATE_BACKGROUND': case 'ADD_PHOTO_CLIP': return 'Antes de cambiar fotos o fondo';
     case 'UPDATE_TEXT': case 'UPDATE_EFFECTS': case 'UPDATE_ANIMATION': return 'Antes de cambiar el estilo';
     case 'UPDATE_SETTINGS':
       return action.settings.visualStyle || action.settings.background || action.settings.lyrics || action.settings.titleStyle
@@ -400,6 +409,7 @@ interface StoreContextValue extends State {
   dispatch: React.Dispatch<Action>;
   updateSettings: (s: Partial<ProjectSettings>) => void;
   updateBackground: (b: Partial<BackgroundConfig>) => void;
+  addPhotoClip: (projectId: string, clip: BackgroundImageClip) => boolean;
   updateText: (t: Partial<TextStyle>) => void;
   updateAnimation: (a: Partial<AnimationConfig>) => void;
   updateEffects: (e: Partial<EffectsConfig>) => void;
@@ -680,6 +690,12 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
     (s: Partial<ProjectSettings>) => dispatch({ type: 'UPDATE_SETTINGS', settings: s }),
     []
   );
+  const addPhotoClip = useCallback((projectId: string, clip: BackgroundImageClip) => {
+    if (stateRef.current.currentProjectId !== projectId) return false;
+    dispatch({ type: 'ADD_PHOTO_CLIP', projectId, clip });
+    return true;
+  }, [dispatch]);
+
   const updateBackground = useCallback(
     (b: Partial<BackgroundConfig>) => dispatch({ type: 'UPDATE_BACKGROUND', background: b }),
     []
@@ -813,6 +829,7 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
     dispatch,
     updateSettings,
     updateBackground,
+    addPhotoClip,
     updateText,
     updateAnimation,
     updateEffects,

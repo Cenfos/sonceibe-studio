@@ -3,6 +3,7 @@
 import { VideoBackgroundControls } from './video-background-controls';
 import { ImageFramingControls } from './image-framing-controls';
 import { PhotoInserts } from './photo-inserts';
+import { LyricPhotos } from '../lyrics/lyric-photos';
 import { useStore } from '@/lib/store';
 import { ControlRow, ColorInput, SliderRow } from './controls';
 import { sampleBackgroundImages } from '@/lib/mock-data';
@@ -227,6 +228,7 @@ export function BackgroundTab() {
 
   return (
     <div className="space-y-5">
+      <LyricPhotos key={currentProject.id} prepareImage={prepareImage} />
       <VideoBackgroundControls />
       <PhotoInserts prepareImage={prepareImage} />
       <ControlRow label="Tipo de fondo">
