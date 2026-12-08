@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
+import { useCallback, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { useAudioEngineContext } from '@/lib/audio-engine-context';
@@ -8,6 +8,7 @@ import { formatLrcTimestamp } from '@/lib/format';
 import { lyricImageSteps, type LyricImageStep } from '@/lib/lyric-image-steps';
 import { useStore } from '@/lib/store';
 import type { ImagePlacement } from '@/lib/types';
+import { LyricImagePreview } from './lyric-image-preview';
 
 interface GuideImage {
   url: string;
@@ -21,7 +22,10 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
   const [steps, setSteps] = useState<LyricImageStep[]>([]);
   const [index, setIndex] = useState(0);
   const [chosenUrl, setChosenUrl] = useState('');
+  const [uploadedImage, setUploadedImage] = useState<GuideImage | null>(null);
   const [busy, setBusy] = useState(false);
+  const [previewing, setPreviewing] = useState(false);
+  const stopPreview = useCallback(() => setPreviewing(false), []);
   const uploadInput = useRef<HTMLInputElement>(null);
   const settings = currentProject?.settings;
   const duration = audio.duration || settings?.audioDuration || 0;
@@ -46,16 +50,25 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
     for (const [index, clip] of (background.photoClips ?? []).entries()) {
       if (clip.url && !library.has(clip.url)) library.set(clip.url, { url: clip.url, placement: clip.placement, label: `Foto puntual ${index + 1}` });
     }
+    if (uploadedImage && !library.has(uploadedImage.url)) library.set(uploadedImage.url, uploadedImage);
     return Array.from(library.values());
-  }, [background]);
+  }, [background, uploadedImage]);
   const chosenIndex = images.findIndex(image => image.url === chosenUrl);
   const chosen = images[chosenIndex];
   const step = steps[index];
+  const previewClip = useMemo(() => step && chosen ? {
+    id: `lyric-guide-${step.id}`,
+    url: chosen.url,
+    placement: chosen.placement,
+    start: step.start,
+    end: step.end,
+  } : null, [step, chosen]);
 
   if (!currentProject) return null;
   const projectId = currentProject.id;
 
   function advance() {
+    stopPreview();
     if (index + 1 < steps.length) {
       setIndex(index + 1);
       return;
@@ -64,26 +77,20 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
     toast.success('Recorrido terminado. Puedes ajustar las imágenes en Fotos puntuales.');
   }
 
-  function assign(url: string, placement?: ImagePlacement) {
-    if (addPhotoClip(projectId, {
-      id: `lyric-guide-${step.id}`,
-      url,
-      placement,
-      start: step.start,
-      end: step.end,
-    })) {
-      setChosenUrl(url);
-      advance();
-    }
+  function assign() {
+    if (previewClip && addPhotoClip(projectId, previewClip)) advance();
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
     const file = input.files?.[0];
     if (!file) return;
+    stopPreview();
     setBusy(true);
     try {
-      assign(await prepareImage(file));
+      const url = await prepareImage(file);
+      setUploadedImage({ url, label: file.name });
+      setChosenUrl(url);
     } catch {
       toast.error('No se pudo cargar la imagen.');
     } finally {
@@ -100,6 +107,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
             setSteps(proposed);
             setIndex(0);
             setChosenUrl('');
+            setUploadedImage(null);
           }}>Ilustrar canción paso a paso</Button>
           <p className="text-sm text-muted-foreground">
             {proposed.length
@@ -121,6 +129,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
               <label className="min-w-0 flex-1 space-y-1 text-sm">
                 Imagen del proyecto
                 <select className="block w-full rounded-md border border-border bg-background px-2 py-2" value={chosen ? String(chosenIndex) : ''} disabled={busy} onChange={event => {
+                  stopPreview();
                   setChosenUrl(event.target.value ? images[Number(event.target.value)]?.url ?? '' : '');
                 }}>
                   <option value="">Elige una imagen</option>
@@ -132,17 +141,25 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
           )}
           <input ref={uploadInput} aria-label="Subir imagen para este tramo" type="file" accept="image/*" className="hidden" onChange={upload} />
           <div className="flex flex-wrap gap-2">
+            <Button type="button" size="sm" variant="outline"
+              disabled={!previewClip || !audio.audioEl || audio.mediaBusy || !!audio.mediaError || busy}
+              onClick={() => setPreviewing(!previewing)}>
+              {previewing ? 'Detener vista previa' : 'Previsualizar tramo'}
+            </Button>
             {images.length > 0 && (
-              <Button type="button" size="sm" disabled={busy || !chosen} onClick={() => chosen && assign(chosen.url, chosen.placement)}>
+              <Button type="button" size="sm" disabled={busy || !chosen} onClick={assign}>
                 Insertar y continuar
               </Button>
             )}
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => uploadInput.current?.click()}>
-              {busy ? 'Preparando imagen…' : 'Subir e insertar'}
+              {busy ? 'Preparando imagen…' : 'Cargar imagen nueva'}
             </Button>
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={advance}>Saltar</Button>
-            {index > 0 && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => setIndex(index - 1)}>Anterior</Button>}
+            {index > 0 && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { stopPreview(); setIndex(index - 1); }}>Anterior</Button>}
           </div>
+          {previewing && settings && previewClip && (
+            <LyricImagePreview settings={settings} clip={previewClip} onStop={stopPreview} />
+          )}
         </>
       )}
     </section>

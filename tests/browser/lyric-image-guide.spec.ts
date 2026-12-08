@@ -37,6 +37,19 @@ for (const mobile of [false, true]) {
       const insert = guide.getByRole('button', { name: 'Insertar y continuar' });
       await expect(heading).toHaveText('Introducción · Imagen 1 de 2');
       await guide.getByLabel('Imagen del proyecto').selectOption({ label: 'Imagen 2 de Formato' });
+      await guide.getByRole('button', { name: 'Previsualizar tramo' }).click();
+      const preview = guide.getByLabel('Vista previa del tramo');
+      await expect.poll(() => preview.evaluate(canvas => {
+        const frame = canvas as HTMLCanvasElement;
+        const [r, g, b] = frame.getContext('2d')!.getImageData(frame.width / 4, frame.height / 2, 1, 1).data;
+        return r < 50 && g > 200 && b < 90;
+      })).toBe(true);
+      await expect(preview).toHaveCount(0, { timeout: 5000 });
+      await expect(page.getByLabel(mobile ? 'Posición de la música' : 'Posición del reproductor')).toHaveValue('2');
+      await expect(heading).toHaveText('Introducción · Imagen 1 de 2');
+      expect(await page.evaluate(async () => (
+        (await window.studioTest.savedProjects())[0].settings.background.photoClips ?? []
+      ).length)).toBe(0);
       await insert.click();
       await expect(heading).toHaveText('Introducción · Imagen 2 de 2');
       await guide.getByRole('button', { name: 'Saltar', exact: true }).click();
