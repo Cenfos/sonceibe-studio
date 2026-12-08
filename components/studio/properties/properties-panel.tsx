@@ -106,12 +106,6 @@ export function PropertiesPanel({ mobileOpen = false, onMobileClose, onTabSelect
           </Button>
         </div>
         <div className="flex-1 overflow-auto p-6">
-          <div className="mb-4 space-y-3 rounded-xl border border-border bg-card p-4">
-            <p className="text-sm text-muted-foreground">Usa la letra sincronizada para elegir cuándo aparece cada imagen.</p>
-            <Button className="w-full gap-2" onClick={() => { setTab('background'); selectTool('background'); }}>
-              <Image className="h-4 w-4" /> Asignar imágenes a versos
-            </Button>
-          </div>
           <div className="rounded-xl border border-primary/30 bg-primary/5 p-4 space-y-4">
             <p className="text-sm font-semibold">Continúa con tu vídeo, paso a paso</p>
             <p className="text-sm text-muted-foreground">El editor de letra se muestra en el centro. Cuando termines, vuelve a la guía para añadir fotos, elegir un estilo y exportar el vídeo. Tus cambios se conservan.</p>

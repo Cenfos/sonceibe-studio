@@ -3,7 +3,8 @@
 import { MobileTextControls } from './mobile-text-controls';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { MobileLyricsEditor } from './mobile-lyrics-editor';
-import { LyricPhotos } from '@/components/studio/lyrics/lyric-photos';
+import { LyricImageGuide } from '@/components/studio/lyrics/lyric-image-guide';
+import { PhotoInserts } from '@/components/studio/properties/photo-inserts';
 import { MobilePhotoEditor } from './mobile-photo-editor';
 import { MobileStudioMenu } from './mobile-studio-menu';
 import { VideoBackgroundControls } from '@/components/studio/properties/video-background-controls';
@@ -369,16 +370,13 @@ export function MobileStudioWizard() {
                   )}
                 </>
               )}
-              <Button variant="outline" className="w-full gap-2" onClick={() => setStep(2)}>
-                <Images className="h-4 w-4" /> Asignar imágenes a versos
-              </Button>
               <MobileLyricsEditor key={currentProject.id} />
             </Card>
           )}
 
           {step === 2 && (
             <div className="space-y-4">
-              <LyricPhotos key={currentProject.id} prepareImage={prepareImage} mobile />
+              <LyricImageGuide key={currentProject.id} prepareImage={prepareImage} />
               <Card className="p-5 space-y-4">
                 <div>
                   <h2 className="font-medium">Añade fotos</h2>
@@ -391,6 +389,7 @@ export function MobileStudioWizard() {
                 </Button>
                 <MobilePhotoEditor />
               </Card>
+              {!!settings.background.photoClips?.length && <PhotoInserts prepareImage={prepareImage} />}
             </div>
           )}
           {step === 3 && (

@@ -192,7 +192,10 @@ function reducer(state: State, action: Action): State {
       if (state.currentProjectId !== action.projectId) return state;
       return applyToSettings(state, (s) => ({
         ...s,
-        background: { ...s.background, photoClips: [...(s.background.photoClips ?? []), action.clip] },
+        background: {
+          ...s.background,
+          photoClips: [...(s.background.photoClips ?? []).filter(clip => clip.id !== action.clip.id), action.clip],
+        },
       }));
 
     case 'UPDATE_TEXT':

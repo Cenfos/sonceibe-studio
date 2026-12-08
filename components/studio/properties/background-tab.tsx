@@ -3,7 +3,7 @@
 import { VideoBackgroundControls } from './video-background-controls';
 import { ImageFramingControls } from './image-framing-controls';
 import { PhotoInserts } from './photo-inserts';
-import { LyricPhotos } from '../lyrics/lyric-photos';
+import { LyricImageGuide } from '../lyrics/lyric-image-guide';
 import { useStore } from '@/lib/store';
 import { ControlRow, ColorInput, SliderRow } from './controls';
 import { sampleBackgroundImages } from '@/lib/mock-data';
@@ -119,7 +119,7 @@ function appendManualClips(
   return clips;
 }
 
-export function BackgroundTab() {
+export function BackgroundTab({ guided = false }: { guided?: boolean }) {
   const { currentProject, updateBackground } = useStore();
   if (!currentProject) return null;
 
@@ -228,7 +228,7 @@ export function BackgroundTab() {
 
   return (
     <div className="space-y-5">
-      <LyricPhotos key={currentProject.id} prepareImage={prepareImage} />
+      {guided && <LyricImageGuide key={currentProject.id} prepareImage={prepareImage} />}
       <VideoBackgroundControls />
       <PhotoInserts prepareImage={prepareImage} />
       <ControlRow label="Tipo de fondo">

@@ -1,0 +1,61 @@
+import { expect, test } from '@playwright/test';
+
+for (const mobile of [false, true]) {
+  test.describe(mobile ? 'mobile' : 'desktop', () => {
+    if (mobile) test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('walks through the intro, blocks of four lyrics, and ending with optional images', async ({ page }) => {
+      await page.goto('/');
+      const image = await page.evaluate(async () => {
+        await window.studioTest.seed();
+        const key = 'sonceibe-projects-v2:owner';
+        const projects = JSON.parse(localStorage.getItem(key)!);
+        const settings = projects[0].settings;
+        settings.background.photoClips = [];
+        settings.lyrics = Array.from({ length: 6 }, (_, index) => ({
+          id: String(index),
+          text: `Verso ${index + 1}`,
+          start: 4 + index * 6,
+          end: index === 5 ? settings.audioDuration : 8 + index * 6,
+        }));
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 80;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#12ee34';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        const url = canvas.toDataURL();
+        settings.background.images.push(url);
+        localStorage.setItem(key, JSON.stringify(projects));
+        return url;
+      });
+      await page.goto('/?ui');
+      await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
+      await page.getByRole('button', { name: mobile ? 'Formato' : '3. Formato', exact: true }).click();
+      const guide = page.getByRole('region', { name: 'Ilustrar canción paso a paso' });
+      await guide.getByRole('button', { name: 'Ilustrar canción paso a paso' }).click();
+      const heading = guide.getByRole('heading');
+      const insert = guide.getByRole('button', { name: 'Insertar y continuar' });
+      await expect(heading).toHaveText('Introducción · Imagen 1 de 2');
+      await guide.getByLabel('Imagen del proyecto').selectOption({ label: 'Imagen 2 de Formato' });
+      await insert.click();
+      await expect(heading).toHaveText('Introducción · Imagen 2 de 2');
+      await guide.getByRole('button', { name: 'Saltar', exact: true }).click();
+      await expect(heading).toHaveText('Líneas 1–4');
+      await expect(guide.getByRole('listitem')).toHaveText(['Verso 1', 'Verso 2', 'Verso 3', 'Verso 4']);
+      await insert.click();
+      await expect(heading).toHaveText('Líneas 5–6');
+      await insert.click();
+      await expect(heading).toHaveText('Final · Imagen 1 de 2');
+      await insert.click();
+      await expect(heading).toHaveText('Final · Imagen 2 de 2');
+      await insert.click();
+      await expect(guide.getByRole('button', { name: 'Ilustrar canción paso a paso' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Ajustar foto 1', exact: true })).toBeVisible();
+
+      await expect.poll(() => page.evaluate(async () => {
+        const clips = (await window.studioTest.savedProjects())[0].settings.background.photoClips ?? [];
+        return clips.map(({ start, end, url }) => [start, end, url]);
+      })).toEqual([[0, 2, image], [4, 28, image], [28, 116, image], [116, 118, image], [118, 120, image]]);
+    });
+  });
+}
