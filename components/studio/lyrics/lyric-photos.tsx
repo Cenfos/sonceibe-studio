@@ -16,20 +16,40 @@ export function LyricPhotos({ prepareImage, mobile = false }: {
   const audio = useAudioEngineContext();
   const [firstId, setFirstId] = useState('');
   const [lastId, setLastId] = useState('');
-  const [reuseId, setReuseId] = useState('');
+  const [chosenUrl, setChosenUrl] = useState('');
   const [busy, setBusy] = useState(false);
   const settings = currentProject?.settings;
   const duration = audio.duration || settings?.audioDuration || 0;
   const verses = useMemo(() => (settings?.lyrics ?? [])
     .filter(line => line.text.trim() && line.start >= 0 && line.end > line.start && line.start < duration)
     .sort((a, b) => a.start - b.start), [settings?.lyrics, duration]);
-  const photos = useMemo(() => {
-    const unique = new Map<string, BackgroundImageClip>();
-    for (const clip of settings?.background.photoClips ?? []) {
-      if (clip.url && !unique.has(clip.url)) unique.set(clip.url, clip);
+  const background = settings?.background;
+  const { library, usedPhotos } = useMemo(() => {
+    const library = new Map<string, BackgroundImageClip['placement']>();
+    const usedPhotos = new Map<string, BackgroundImageClip>();
+    if (background) {
+      for (const url of background.images) {
+        if (url && !library.has(url)) library.set(url, undefined);
+      }
+      if (background.imageUrl) {
+        library.set(background.imageUrl, background.imagePlacement);
+      }
+      const framed = new Set<string>();
+      for (const clip of background.imageClips) {
+        if (!clip.url || framed.has(clip.url)) continue;
+        if (background.type !== 'image' || clip.url !== background.imageUrl) library.set(clip.url, clip.placement);
+        framed.add(clip.url);
+      }
+      for (const clip of background.photoClips ?? []) {
+        if (clip.url && !library.has(clip.url) && !usedPhotos.has(clip.url)) usedPhotos.set(clip.url, clip);
+      }
     }
-    return Array.from(unique.values());
-  }, [settings?.background.photoClips]);
+    return {
+      library: Array.from(library, ([url, placement]) => ({ url, placement })),
+      usedPhotos: Array.from(usedPhotos.values()),
+    };
+  }, [background]);
+  const photos = [...library, ...usedPhotos];
   const firstIndex = verses.findIndex(line => line.id === firstId);
   const lastIndex = verses.findIndex(line => line.id === lastId);
   const first = verses[firstIndex];
@@ -38,7 +58,8 @@ export function LyricPhotos({ prepareImage, mobile = false }: {
   const range = first && last && lastIndex >= firstIndex
     ? { start: first.start, end: next?.start ?? duration }
     : null;
-  const reused = photos.find(photo => photo.id === reuseId);
+  const chosenIndex = photos.findIndex(photo => photo.url === chosenUrl);
+  const chosen = photos[chosenIndex];
 
   if (!currentProject || !settings) return null;
   const projectId = currentProject.id;
@@ -80,7 +101,7 @@ export function LyricPhotos({ prepareImage, mobile = false }: {
         <p className="text-sm text-muted-foreground">Carga la canción y sincroniza la letra para asignar imágenes a los versos.</p>
       ) : (
         <>
-          <p className="text-sm text-muted-foreground">Elige el primer y el último verso para activar «Asignar imagen» o reutilizar una foto.</p>
+          <p className="text-sm text-muted-foreground">Elige el primer y el último verso y selecciona una imagen del proyecto o sube una nueva.</p>
           <div className="grid gap-2">
             <label className="space-y-1 text-sm">
               Primer verso
@@ -107,7 +128,7 @@ export function LyricPhotos({ prepareImage, mobile = false }: {
           )}
           <div className="flex flex-wrap gap-2">
             <label className="inline-flex cursor-pointer items-center rounded-md border border-border px-3 py-2 text-sm font-medium hover:bg-secondary focus-within:ring-2 focus-within:ring-primary has-[:disabled]:pointer-events-none has-[:disabled]:opacity-50">
-              {busy ? 'Preparando imagen…' : 'Asignar imagen'}
+              {busy ? 'Preparando imagen…' : 'Subir imagen nueva'}
               <input aria-label="Asignar imagen a los versos" className="sr-only" type="file" accept="image/*" disabled={!range || busy} onChange={upload} />
             </label>
             <Button type="button" variant="outline" size="sm" disabled={!range || !audio.audioEl || audio.mediaBusy || !!audio.mediaError || busy} onClick={preview}>Reproducir desde aquí</Button>
@@ -115,17 +136,24 @@ export function LyricPhotos({ prepareImage, mobile = false }: {
           {photos.length > 0 && (
             <div className="space-y-2 border-t border-border pt-3">
               <label className="space-y-1 text-sm">
-                Imagen ya usada
-                <select className={selectClass} value={reused?.id ?? ''} disabled={busy} onChange={event => setReuseId(event.target.value)}>
+                Imagen del proyecto
+                <select className={selectClass} value={chosen ? String(chosenIndex) : ''} disabled={busy} onChange={event => {
+                  setChosenUrl(event.target.value ? photos[Number(event.target.value)]?.url ?? '' : '');
+                }}>
                   <option value="">Elige una imagen del proyecto</option>
-                  {photos.map((photo, index) => (
-                    <option key={photo.id} value={photo.id}>Imagen {index + 1} · {formatLrcTimestamp(photo.start)}</option>
-                  ))}
+                  {library.length > 0 && <optgroup label="Imágenes de Formato">
+                    {library.map((photo, index) => <option key={photo.url} value={index}>Imagen {index + 1}</option>)}
+                  </optgroup>}
+                  {usedPhotos.length > 0 && <optgroup label="Fotos puntuales">
+                    {usedPhotos.map((photo, index) => (
+                      <option key={photo.id} value={library.length + index}>Foto {index + 1} · {formatLrcTimestamp(photo.start)}</option>
+                    ))}
+                  </optgroup>}
                 </select>
               </label>
               <div className="flex flex-wrap items-center gap-2">
-                {reused && <img src={reused.url} alt="Imagen elegida para reutilizar" className="h-12 w-20 rounded bg-black object-contain" />}
-                <Button type="button" variant="outline" size="sm" disabled={!range || !reused || busy} onClick={() => reused && assign(reused.url, reused.placement)}>Reutilizar imagen</Button>
+                {chosen && <img src={chosen.url} alt="Imagen elegida" className="h-12 w-20 rounded bg-black object-contain" />}
+                <Button type="button" variant="outline" size="sm" disabled={!range || !chosen || busy} onClick={() => chosen && assign(chosen.url, chosen.placement)}>Asignar imagen elegida</Button>
               </div>
             </div>
           )}

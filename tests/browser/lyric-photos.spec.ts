@@ -4,7 +4,7 @@ for (const mobile of [false, true]) {
   test.describe(mobile ? 'mobile' : 'desktop', () => {
     if (mobile) test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
 
-    test('assigns a photo to a verse block and reuses it during playback', async ({ page }) => {
+    test('assigns an existing Format image to verse blocks and shows it during playback', async ({ page }) => {
       await page.goto('/');
       const image = await page.evaluate(async () => {
         await window.studioTest.seed();
@@ -14,13 +14,15 @@ for (const mobile of [false, true]) {
         settings.background.photoClips = [];
         settings.lyrics = ['Primera frase', 'Segunda frase', 'Estribillo', 'Última frase']
           .map((text, index) => ({ id: String(index), text, start: index * 6, end: index * 6 + 4 }));
-        localStorage.setItem(key, JSON.stringify(projects));
         const canvas = document.createElement('canvas');
         canvas.width = canvas.height = 80;
         const ctx = canvas.getContext('2d')!;
         ctx.fillStyle = '#12ee34';
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        return canvas.toDataURL().split(',')[1];
+        const url = canvas.toDataURL();
+        settings.background.images.push(url);
+        localStorage.setItem(key, JSON.stringify(projects));
+        return url;
       });
       await page.goto('/?ui');
       await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
@@ -36,19 +38,15 @@ for (const mobile of [false, true]) {
       await first.selectOption('0');
       await last.selectOption('1');
       await expect(panel.getByText(/^2 versos/)).toBeVisible();
-      await panel.getByLabel('Asignar imagen a los versos').setInputFiles({
-        name: 'ilustracion.png',
-        mimeType: 'image/png',
-        buffer: Buffer.from(image, 'base64'),
-      });
+      await panel.getByLabel('Imagen del proyecto').selectOption({ label: 'Imagen 2' });
+      await panel.getByRole('button', { name: 'Asignar imagen elegida' }).click();
       await first.selectOption('2');
-      await panel.getByLabel('Imagen ya usada').selectOption({ index: 1 });
-      await panel.getByRole('button', { name: 'Reutilizar imagen' }).click();
+      await panel.getByRole('button', { name: 'Asignar imagen elegida' }).click();
 
       await expect.poll(() => page.evaluate(async () => {
         const clips = (await window.studioTest.savedProjects())[0].settings.background.photoClips ?? [];
-        return { intervals: clips.map(({ start, end }) => [start, end]), sameImage: clips.length === 2 && clips[0].url === clips[1].url };
-      })).toEqual({ intervals: [[0, 12], [12, 18]], sameImage: true });
+        return { intervals: clips.map(({ start, end }) => [start, end]), urls: clips.map(clip => clip.url) };
+      })).toEqual({ intervals: [[0, 12], [12, 18]], urls: [image, image] });
 
       await panel.getByRole('button', { name: 'Reproducir desde aquí' }).click();
       await expect(page.getByRole('button', { name: mobile ? 'Pausar vista previa' : 'Pausar', exact: true })).toBeVisible();
