@@ -6,6 +6,41 @@ export interface LyricImageStep {
   start: number;
   end: number;
   lyrics?: LyricLine[];
+  refrain?: string;
+}
+
+function repeatedBlocks(lines: LyricLine[]) {
+  const lyrics = lines.map(line => line.text.replace(/\[[^\]]*\]/g, ' ')
+    .normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, ' ').trim());
+  const matches = new Map<number, { length: number; refrain: string }>();
+  const occupied = new Set<number>();
+  for (const length of [4, 3, 2]) {
+    const occurrences = new Map<string, number[]>();
+    for (let start = 0; start + length <= lyrics.length; start++) {
+      const block = lyrics.slice(start, start + length);
+      if (block.some(line => !line)) continue;
+      const key = block.join('\n');
+      const starts = occurrences.get(key) ?? [];
+      starts.push(start);
+      occurrences.set(key, starts);
+    }
+    for (const [refrain, starts] of occurrences) {
+      const available: number[] = [];
+      let nextFree = 0;
+      for (const start of starts) {
+        if (start < nextFree || lyrics.slice(start, start + length).some((_, index) => occupied.has(start + index))) continue;
+        available.push(start);
+        nextFree = start + length;
+      }
+      if (available.length < 2) continue;
+      for (const start of available) {
+        matches.set(start, { length, refrain });
+        for (let index = start; index < start + length; index++) occupied.add(index);
+      }
+    }
+  }
+  return matches;
 }
 
 export function lyricImageSteps(lyrics: LyricLine[], duration: number): LyricImageStep[] {
@@ -15,10 +50,20 @@ export function lyricImageSteps(lyrics: LyricLine[], duration: number): LyricIma
     .sort((a, b) => a.start - b.start);
   if (timed.length === 0) return [];
 
-  const groupSize = 4;
+  const repetitions = repeatedBlocks(timed);
+  const blocks: { start: number; lyrics: LyricLine[]; refrain?: string }[] = [];
+  for (let start = 0; start < timed.length;) {
+    const match = repetitions.get(start);
+    let length = match?.length ?? 1;
+    if (!match) {
+      while (length < 4 && start + length < timed.length && !repetitions.has(start + length)) length++;
+    }
+    blocks.push({ start, lyrics: timed.slice(start, start + length), refrain: match?.refrain });
+    start += length;
+  }
   const last = timed[timed.length - 1];
-  const lastGroup = timed[Math.floor((timed.length - 1) / groupSize) * groupSize];
-  const firstGroupEnd = timed.slice(groupSize).find(line => line.start > 0)?.start ?? duration;
+  const lastGroup = blocks[blocks.length - 1].lyrics[0];
+  const firstGroupEnd = blocks.slice(1).find(block => block.lyrics[0].start > 0)?.lyrics[0].start ?? duration;
   const introEnd = timed[0].start || Math.min(4, firstGroupEnd / 3);
   const outroStart = last.end < duration
     ? last.end
@@ -33,17 +78,17 @@ export function lyricImageSteps(lyrics: LyricLine[], duration: number): LyricIma
   }
 
   const steps = split('intro', 'Introducción', 0, introEnd);
-  for (let index = 0; index < timed.length; index += groupSize) {
-    const block = timed.slice(index, index + groupSize);
-    const start = index === 0 ? introEnd : block[0].start;
-    const end = timed[index + groupSize]?.start ?? outroStart;
+  for (const [index, block] of blocks.entries()) {
+    const start = index === 0 ? introEnd : block.lyrics[0].start;
+    const end = blocks[index + 1]?.lyrics[0].start ?? outroStart;
     if (end > start) {
       steps.push({
-        id: `verse-${block[0].id}`,
-        title: block.length === 1 ? `Línea ${index + 1}` : `Líneas ${index + 1}–${index + block.length}`,
+        id: `verse-${block.lyrics[0].id}`,
+        title: block.lyrics.length === 1 ? `Línea ${block.start + 1}` : `Líneas ${block.start + 1}–${block.start + block.lyrics.length}`,
         start,
         end,
-        lyrics: block,
+        lyrics: block.lyrics,
+        refrain: block.refrain,
       });
     }
   }

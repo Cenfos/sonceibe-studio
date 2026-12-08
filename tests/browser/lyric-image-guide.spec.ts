@@ -70,5 +70,63 @@ for (const mobile of [false, true]) {
         return clips.map(({ start, end, url }) => [start, end, url]);
       })).toEqual([[0, 2, image], [4, 28, image], [28, 116, image], [116, 118, image], [118, 120, image]]);
     });
+
+    test('suggests the first confirmed image for an unaligned refrain and allows confirming, changing and skipping', async ({ page }) => {
+      await page.goto('/');
+      const { original, alternative } = await page.evaluate(async () => {
+        await window.studioTest.seed();
+        const key = 'sonceibe-projects-v2:owner';
+        const projects = JSON.parse(localStorage.getItem(key)!);
+        const settings = projects[0].settings;
+        const chorus = ['Volvemos cantar', 'Baixo as estrelas', 'Xuntos no camiño', 'Cara ao mar'];
+        const repeated = ['[D] volvemos cantar!', 'Baixo as estrelas.', '[G] Xuntos no camino', 'Cara ao mar'];
+        settings.lyrics = [
+          'Comeza a viaxe', ...chorus, 'Sobes a montaña', ...repeated,
+          'O vento fala', ...chorus, 'A pé do faro', ...chorus,
+        ].map((text, index) => ({ id: String(index), text, start: 4 + index * 5, end: 8 + index * 5 }));
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 20;
+        const ctx = canvas.getContext('2d')!;
+        ctx.fillStyle = '#22ee44';
+        ctx.fillRect(0, 0, 20, 20);
+        const original = canvas.toDataURL();
+        const alternative = settings.background.images[0];
+        settings.background.images.push(original);
+        settings.background.photoClips = [];
+        localStorage.setItem(key, JSON.stringify(projects));
+        return { original, alternative };
+      });
+      await page.goto('/?ui');
+      await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
+      await page.getByRole('button', { name: mobile ? 'Formato' : '3. Formato', exact: true }).click();
+      const guide = page.getByRole('region', { name: 'Ilustrar canción paso a paso' });
+      const skip = guide.getByRole('button', { name: 'Saltar', exact: true });
+      const insert = guide.getByRole('button', { name: 'Insertar y continuar', exact: true });
+      const confirm = guide.getByRole('button', { name: 'Confirmar imagen y continuar' });
+      const image = guide.getByLabel('Imagen del proyecto');
+      await guide.getByRole('button', { name: 'Ilustrar canción paso a paso' }).click();
+      for (let index = 0; index < 3; index++) await skip.click();
+      await expect(guide.getByRole('heading')).toHaveText('Líneas 2–5');
+      await image.selectOption({ label: 'Imagen 2 de Formato' });
+      await insert.click();
+      await image.selectOption({ label: 'Imagen 1 de Formato' });
+      await skip.click();
+      await expect(guide.getByRole('status')).toContainText('Estribillo repetido');
+      await expect(guide.getByAltText('Imagen elegida')).toHaveAttribute('src', original);
+      await confirm.click();
+      await skip.click();
+      await expect(guide.getByAltText('Imagen elegida')).toHaveAttribute('src', original);
+      await image.selectOption({ label: 'Imagen 1 de Formato' });
+      await insert.click();
+      await skip.click();
+      await expect(guide.getByAltText('Imagen elegida')).toHaveAttribute('src', original);
+      await skip.click();
+      await expect(guide.getByRole('heading')).toHaveText('Final · Imagen 1 de 2');
+
+      await expect.poll(() => page.evaluate(async () => {
+        const clips = (await window.studioTest.savedProjects())[0].settings.background.photoClips ?? [];
+        return clips.map(({ start, url }) => [start, url]);
+      })).toEqual([[9, original], [34, original], [59, alternative]]);
+    });
   });
 }

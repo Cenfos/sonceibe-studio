@@ -21,7 +21,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
   const audio = useAudioEngineContext();
   const [steps, setSteps] = useState<LyricImageStep[]>([]);
   const [index, setIndex] = useState(0);
-  const [chosenUrl, setChosenUrl] = useState('');
+  const [choice, setChoice] = useState<{ stepId: string; url: string } | null>(null);
   const [uploadedImage, setUploadedImage] = useState<GuideImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
@@ -53,16 +53,26 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
     if (uploadedImage && !library.has(uploadedImage.url)) library.set(uploadedImage.url, uploadedImage);
     return Array.from(library.values());
   }, [background, uploadedImage]);
-  const chosenIndex = images.findIndex(image => image.url === chosenUrl);
-  const chosen = images[chosenIndex];
   const step = steps[index];
+  const clipsById = useMemo(() => new Map(background?.photoClips?.map(clip => [clip.id, clip])), [background?.photoClips]);
+  const saved = step && clipsById.get(`lyric-guide-${step.id}`);
+  const firstRefrainImage = step?.refrain ? steps.slice(0, index)
+    .filter(previous => previous.refrain === step.refrain)
+    .map(previous => clipsById.get(`lyric-guide-${previous.id}`))
+    .find(clip => clip?.url) : undefined;
+  const selectedHere = !!choice && choice.stepId === step?.id;
+  const preferred = selectedHere ? undefined : saved || firstRefrainImage;
+  const chosenIndex = images.findIndex(image => image.url === (preferred?.url ?? choice?.url));
+  const chosen = images[chosenIndex];
+  const proposedRefrainImage = !selectedHere && !saved && !!firstRefrainImage;
+  const placement = preferred ? preferred.placement : chosen?.placement;
   const previewClip = useMemo(() => step && chosen ? {
     id: `lyric-guide-${step.id}`,
     url: chosen.url,
-    placement: chosen.placement,
+    placement,
     start: step.start,
     end: step.end,
-  } : null, [step, chosen]);
+  } : null, [step, chosen, placement]);
 
   if (!currentProject) return null;
   const projectId = currentProject.id;
@@ -78,7 +88,10 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
   }
 
   function assign() {
-    if (previewClip && addPhotoClip(projectId, previewClip)) advance();
+    if (previewClip && addPhotoClip(projectId, previewClip)) {
+      setChoice({ stepId: step.id, url: previewClip.url });
+      advance();
+    }
   }
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
@@ -90,7 +103,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
     try {
       const url = await prepareImage(file);
       setUploadedImage({ url, label: file.name });
-      setChosenUrl(url);
+      setChoice({ stepId: step.id, url });
     } catch {
       toast.error('No se pudo cargar la imagen.');
     } finally {
@@ -106,7 +119,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
           <Button type="button" disabled={proposed.length === 0 || settings?.syncProgress.inProgress} onClick={() => {
             setSteps(proposed);
             setIndex(0);
-            setChosenUrl('');
+            setChoice(null);
             setUploadedImage(null);
           }}>Ilustrar canción paso a paso</Button>
           <p className="text-sm text-muted-foreground">
@@ -124,13 +137,17 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
           {step.lyrics && <ul className="space-y-0.5 text-sm text-muted-foreground">
             {step.lyrics.map(line => <li key={line.id}>{line.text}</li>)}
           </ul>}
+          {proposedRefrainImage && (
+            <p role="status" className="text-sm font-medium">Estribillo repetido. Te proponemos la primera imagen que confirmaste para estas líneas.</p>
+          )}
           {images.length > 0 && (
             <div className="flex items-end gap-3">
               <label className="min-w-0 flex-1 space-y-1 text-sm">
                 Imagen del proyecto
                 <select className="block w-full rounded-md border border-border bg-background px-2 py-2" value={chosen ? String(chosenIndex) : ''} disabled={busy} onChange={event => {
                   stopPreview();
-                  setChosenUrl(event.target.value ? images[Number(event.target.value)]?.url ?? '' : '');
+                  const url = event.target.value ? images[Number(event.target.value)]?.url ?? '' : '';
+                  setChoice({ stepId: step.id, url });
                 }}>
                   <option value="">Elige una imagen</option>
                   {images.map((image, index) => <option key={image.url} value={index}>{image.label}</option>)}
@@ -148,7 +165,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
             </Button>
             {images.length > 0 && (
               <Button type="button" size="sm" disabled={busy || !chosen} onClick={assign}>
-                Insertar y continuar
+                {proposedRefrainImage ? 'Confirmar imagen y continuar' : 'Insertar y continuar'}
               </Button>
             )}
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => uploadInput.current?.click()}>
