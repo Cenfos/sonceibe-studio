@@ -500,78 +500,6 @@ function drawSkaTheme(
   ctx.restore();
 }
 
-function drawScallop(
-  ctx: CanvasRenderingContext2D,
-  cx: number,
-  cy: number,
-  radius: number,
-  color: string
-) {
-  ctx.save();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = Math.max(1.5, radius * 0.08);
-  ctx.beginPath();
-  ctx.arc(cx, cy, radius, Math.PI, Math.PI * 2);
-  ctx.stroke();
-  for (let i = -3; i <= 3; i++) {
-    ctx.beginPath();
-    ctx.moveTo(cx, cy + radius * 0.05);
-    ctx.lineTo(cx + (i / 3) * radius * 0.88, cy - radius * 0.72);
-    ctx.stroke();
-  }
-  ctx.restore();
-}
-
-function drawBagpipeSilhouette(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  size: number
-) {
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.strokeStyle = 'rgba(220,235,246,0.26)';
-  ctx.fillStyle = 'rgba(220,235,246,0.18)';
-  ctx.lineWidth = Math.max(2, size * 0.035);
-  ctx.beginPath();
-  ctx.ellipse(0, size * 0.18, size * 0.34, size * 0.24, -0.25, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(size * 0.2, size * 0.02);
-  ctx.lineTo(size * 0.52, -size * 0.62);
-  ctx.moveTo(size * 0.08, -size * 0.02);
-  ctx.lineTo(size * 0.16, -size * 0.72);
-  ctx.moveTo(-size * 0.16, size * 0.08);
-  ctx.lineTo(-size * 0.55, size * 0.7);
-  ctx.stroke();
-  ctx.restore();
-}
-
-function drawGaliciaTheme(
-  ctx: CanvasRenderingContext2D,
-  w: number,
-  h: number,
-  minSide: number
-) {
-  const inset = Math.max(16, minSide * 0.024);
-  const border = Math.max(3, minSide * 0.005);
-
-  ctx.save();
-  ctx.strokeStyle = 'rgba(218,233,243,0.72)';
-  ctx.lineWidth = border * 2.2;
-  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
-  ctx.strokeStyle = 'rgba(74,133,178,0.86)';
-  ctx.lineWidth = border;
-  ctx.strokeRect(inset * 1.45, inset * 1.45, w - inset * 2.9, h - inset * 2.9);
-  ctx.restore();
-
-  const shellR = minSide * 0.055;
-  drawScallop(ctx, inset + shellR * 1.15, h - inset - shellR * 0.3, shellR, 'rgba(225,238,247,0.58)');
-  drawScallop(ctx, w - inset - shellR * 1.15, inset + shellR * 0.9, shellR * 0.75, 'rgba(225,238,247,0.45)');
-  drawBagpipeSilhouette(ctx, w - inset - minSide * 0.09, h * 0.52, minSide * 0.14);
-}
-
 function drawTabernaTheme(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -726,8 +654,6 @@ export function drawVisualBranding(
     drawFolkTheme(ctx, w, h, minSide, time);
   } else if (style === 'ska-ceibe') {
     drawSkaTheme(ctx, w, h, minSide);
-  } else if (style === 'galicia-gaita') {
-    drawGaliciaTheme(ctx, w, h, minSide);
   } else if (style === 'taberna-galega') {
     drawTabernaTheme(ctx, w, h, minSide, time);
   } else if (style === 'rustico-ramas') {
@@ -736,7 +662,7 @@ export function drawVisualBranding(
     drawCelticPresetFrame(ctx, w, h, preset.accent, preset.id === 'pedra-do-trisquel');
   }
 
-  if (style === 'aurea' || style === 'atlantico' || style === 'escena') drawCollectionFrame(ctx, w, h, style, time);
+  if (style === 'aurea' || style === 'atlantico' || style === 'escena' || style === 'galicia-gaita' || style === 'noite-estrelada') drawCollectionFrame(ctx, w, h, style, time);
 
   if (style === 'noite-estrelada' || style === 'papel-e-tinta') {
     drawNewTheme(ctx, w, h, style, time);
@@ -799,9 +725,6 @@ function drawNewTheme(ctx: CanvasRenderingContext2D, w: number, h: number, style
   const inset = side * 0.045;
   ctx.save();
   if (style === 'noite-estrelada') {
-    ctx.strokeStyle = 'rgba(185,201,239,0.5)';
-    ctx.lineWidth = side * 0.0015;
-    ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
     // Stars stay around the edges, leaving the title and lyric area clear.
     for (let i = 0; i < 56; i++) {
       const x = ((i * 7919 % 997) / 997) * w;
@@ -837,13 +760,14 @@ function drawCollectionFrame(ctx: CanvasRenderingContext2D, w: number, h: number
       ctx.beginPath(); ctx.moveTo(0, h-y); ctx.bezierCurveTo(w*.3, h-y-d, w*.7, h-y+d+wave, w, h-y-d*.4); ctx.stroke();
     }
     ctx.globalAlpha = .3; ctx.beginPath(); ctx.moveTo(d, h*.2); ctx.lineTo(d, h*.8); ctx.moveTo(w-d,h*.2); ctx.lineTo(w-d,h*.8); ctx.stroke();
-  } else if (style === 'aurea' || style === 'escena') {
+  } else if (style === 'aurea' || style === 'escena' || style === 'galicia-gaita' || style === 'noite-estrelada') {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const ornament of collectionOrnaments(style, w, h)) {
       ctx.save();
       ctx.translate(ornament.x, ornament.y);
       ctx.scale(ornament.scaleX, ornament.scaleY);
+      if (ornament.rotation) ctx.rotate(ornament.rotation * Math.PI / 180);
       ctx.globalAlpha = ornament.opacity;
       ctx.lineWidth = ornament.lineWidth;
       ctx.stroke(new Path2D(ornament.path));

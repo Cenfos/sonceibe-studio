@@ -9,12 +9,50 @@ const oakTrunk = 'M0 0 C-1 -2 -.8 -5 -1 -7 C-1.6 -9 -.1 -11 -.8 -13 M-1 -7 C-2 -
 const oakTwigs = 'M-8.3 -11.8 Q-9 -13 -10.3 -13.25 M-7.6 -11.5 Q-8 -10.4 -10 -10.2 M-6 -11 Q-6.1 -12.9 -7.5 -13.5 M-4.1 -11.1 Q-2.7 -12.1 -2.4 -13.2 M-.6 -12 Q-1.7 -13.8 -1.6 -15 M1.1 -12.5 Q2.9 -12.7 3.6 -14.1 M5.4 -12 Q5.4 -13.6 6.7 -14.1 M6 -11.6 Q7.7 -11.4 9.2 -11.6 M7.9 -12 Q8.1 -13.5 9.1 -14';
 const cornerTwig = 'M0 7 C.8 3 -.9 1 1 0 C3 -.9 6 .8 10 -.6 M.4 3.7 Q2 2.4 2.1 1.1 M4 .1 Q5 -.9 5 -2 M6.2 .1 Q7 1.25 8.3 1.35 M.2 5 Q-.8 4.1 -1.1 3';
 
-export function collectionOrnaments(style: 'aurea' | 'escena', width: number, height: number) {
+const scallopPath = 'M-2.7 5 L-3.1 3.3 C-8.8 2.3 -9.6 -2.7 -7 -3.4 C-7.3 -5 -5.2 -6.1 -3.7 -5.5 C-2.7 -7.2 -1 -7.3 0 -6.3 C1 -7.3 2.7 -7.2 3.7 -5.5 C5.2 -6.1 7.3 -5 7 -3.4 C9.6 -2.7 8.8 2.3 3.1 3.3 L2.7 5 Z M0 3 V-5 M-1 3 Q-2.5 -.2 -3.7 -4.2 M-2 3 Q-4.7 1 -6 -2.3 M1 3 Q2.5 -.2 3.7 -4.2 M2 3 Q4.7 1 6 -2.3';
+
+// The long roncón points back over the bag and the punteiro angles down from the neck.
+const gaitaPath = [
+  'M1 -2.6 C-.5 -3.4 -1 -4.9 -2.9 -4.6 C-4.4 -4.3 -5.5 -2.2 -6.5 -.9 C-8.4 1.8 -7.3 4.7 -4.1 5.2 C-.2 5.8 2.8 2.9 3.1 .7 C3.3 -.5 2.4 -1.7 1 -2.6 Z',
+  'M-3.4 -4.4 L-9.9 -13.1 L-11.2 -13.9 L-9.4 -15.2 L-9 -13.7 L-1.6 -4.35 M-8.6 -11.2 L-7.4 -12 M-6.7 -8.8 L-5.6 -9.6 M-4.8 -6.3 L-3.7 -7.1',
+  'M.75 -2.8 L3.8 -7.1 L5 -6.55 L2.15 -1.8 M3.1 .5 L9.35 6 L10.25 6.1 L9.15 7.55 L8.8 6.8 L2.5 2.15 M5.65 3.95 L6.1 3.45 M7.25 5.2 L7.7 4.7',
+  'M-7 1.45 Q-4.9 3.8 -.7 3.65 M-7.4 .3 Q-8.4 1.1 -8.9 2.4 M-8.9 2.4 L-9.9 3.75 M-8.9 2.4 L-8.9 4.1',
+].join(' ');
+
+interface Ornament {
+  path: string;
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  opacity: number;
+  lineWidth: number;
+  rotation?: number;
+}
+
+export function collectionOrnaments(style: 'aurea' | 'escena' | 'galicia-gaita' | 'noite-estrelada', width: number, height: number): Ornament[] {
   const edge = Math.min(width, height) * 0.01;
   const left = 5.2 * edge;
   const top = 5.2 * edge;
   const right = width - left;
   const bottom = height - top;
+  if (style === 'galicia-gaita') {
+    return [
+      { path: gaitaPath, x: 10.7 * edge, y: height - 5.3 * edge, scaleX: edge * 0.53, scaleY: edge * 0.53, opacity: 0.78, lineWidth: 0.65 },
+      { path: scallopPath, x: 6.5 * edge, y: 6.4 * edge, scaleX: edge * 0.43, scaleY: edge * 0.43, opacity: 0.64, lineWidth: 0.65 },
+      { path: scallopPath, x: width - 6.5 * edge, y: 6.4 * edge, scaleX: edge * 0.43, scaleY: edge * 0.43, opacity: 0.64, lineWidth: 0.65 },
+    ];
+  }
+  if (style === 'noite-estrelada') {
+    return [
+      { path: triquetraPath, x: 7 * edge, y: 7.2 * edge, scaleX: edge * 0.49, scaleY: edge * 0.49, opacity: 0.63, lineWidth: 0.68 },
+      { path: triquetraPath, x: width - 7 * edge, y: height - 7.2 * edge, scaleX: edge * 0.46, scaleY: edge * 0.46, opacity: 0.56, lineWidth: 0.68 },
+      ...trisquelAngles.map(rotation => ({
+        path: trisquelArmPath, x: width - 7 * edge, y: 7.2 * edge,
+        scaleX: edge * 0.51, scaleY: edge * 0.51, opacity: 0.64, lineWidth: 0.75, rotation,
+      })),
+    ];
+  }
   if (style === 'aurea') {
     return [[left, top], [right, top], [left, bottom], [right, bottom]].flatMap(([x, y]) => [
       { path: triquetraPath, x, y, scaleX: edge * 0.31, scaleY: edge * 0.31, opacity: 0.66, lineWidth: 0.65 },

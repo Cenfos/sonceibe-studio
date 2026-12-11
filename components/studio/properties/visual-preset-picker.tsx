@@ -31,15 +31,21 @@ export function ThemePreviewDecoration({ id, portrait = false }: { id: VisualSty
       </svg>
     );
   }
-  if (id === 'aurea' || id === 'escena') {
+  if (id === 'aurea' || id === 'escena' || id === 'galicia-gaita' || id === 'noite-estrelada') {
     const [width, height] = portrait ? [90, 120] : [160, 100];
     return (
       <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" fill="none" stroke={getVisualPreset(id)?.accent} strokeLinecap="round" strokeLinejoin="round">
+        {id === 'noite-estrelada' && [
+          [0.19, 0.1], [0.32, 0.14], [0.52, 0.08], [0.73, 0.12], [0.9, 0.23],
+          [0.08, 0.72], [0.25, 0.86], [0.43, 0.92], [0.65, 0.85], [0.78, 0.91],
+        ].map(([x, y]) => (
+          <circle key={x} cx={x * width} cy={y * height} r=".55" fill="#dce7ff" stroke="none" opacity=".55" />
+        ))}
         {collectionOrnaments(id, width, height).map(ornament => (
           <path
-            key={`${ornament.x}-${ornament.y}-${ornament.path}`}
+            key={`${ornament.x}-${ornament.y}-${ornament.rotation}-${ornament.path}`}
             d={ornament.path}
-            transform={`translate(${ornament.x} ${ornament.y}) scale(${ornament.scaleX} ${ornament.scaleY})`}
+            transform={`translate(${ornament.x} ${ornament.y}) scale(${ornament.scaleX} ${ornament.scaleY}) rotate(${ornament.rotation ?? 0})`}
             strokeOpacity={ornament.opacity}
             strokeWidth={ornament.lineWidth}
           />
@@ -99,18 +105,6 @@ export function ThemePreviewDecoration({ id, portrait = false }: { id: VisualSty
     );
   }
 
-  if (id === 'galicia-gaita') {
-    return (
-      <>
-        <div className="absolute -left-6 top-1/2 h-5 w-[140%] -translate-y-1/2 -rotate-[28deg] bg-sky-100/18" />
-        <div className="absolute inset-2 border border-sky-100/55" />
-        <div className="absolute bottom-2 left-3 h-7 w-7 rounded-t-full border-2 border-sky-100/45 border-b-0" />
-        <div className="absolute bottom-2 left-[22px] h-6 w-px rotate-[-20deg] bg-sky-100/45" />
-        <div className="absolute bottom-2 left-[30px] h-6 w-px rotate-[20deg] bg-sky-100/45" />
-      </>
-    );
-  }
-
   if (id === 'taberna-galega') {
     return (
       <>
@@ -126,7 +120,6 @@ export function ThemePreviewDecoration({ id, portrait = false }: { id: VisualSty
     );
   }
 
-  if (id === 'noite-estrelada') return <><div className="absolute inset-3 border border-blue-100/50" /><span className="absolute left-5 top-4 text-blue-100">✦ ·</span><span className="absolute right-4 bottom-4 text-blue-100">· ✧</span></>;
   if (id === 'papel-e-tinta') return <div className="absolute inset-3 border-[3px] border-double border-amber-950/50" />;
   return null;
 }
@@ -182,7 +175,7 @@ export function VisualPresetPicker() {
                 className="relative aspect-[16/10] overflow-hidden"
                 style={{ background: `linear-gradient(145deg, ${preset.previewFrom}, ${preset.previewTo})` }}
               >
-                {preset.id !== 'aurea' && preset.id !== 'escena' && (
+                {preset.id !== 'aurea' && preset.id !== 'escena' && preset.id !== 'galicia-gaita' && preset.id !== 'noite-estrelada' && (
                   <div
                     className="absolute inset-1.5 rounded border"
                     style={{ borderColor: `${preset.accent}99`, boxShadow: `inset 0 0 12px ${preset.accent}22` }}
