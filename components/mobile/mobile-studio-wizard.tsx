@@ -425,11 +425,13 @@ export function MobileStudioWizard() {
                             className="relative aspect-[9/12] overflow-hidden p-3"
                             style={{ background: `linear-gradient(145deg, ${preset.previewFrom}, ${preset.previewTo})` }}
                           >
-                            <div
-                              className="absolute inset-2 rounded-lg border"
-                              style={{ borderColor: `${preset.accent}99`, boxShadow: `inset 0 0 18px ${preset.accent}22` }}
-                            />
-                            <ThemePreviewDecoration id={preset.id} />
+                            {preset.id !== 'aurea' && preset.id !== 'escena' && (
+                              <div
+                                className="absolute inset-2 rounded-lg border"
+                                style={{ borderColor: `${preset.accent}99`, boxShadow: `inset 0 0 18px ${preset.accent}22` }}
+                              />
+                            )}
+                            <ThemePreviewDecoration id={preset.id} portrait />
                             {settings.showSonCeibeBranding && (
                               // eslint-disable-next-line @next/next/no-img-element
                               <img

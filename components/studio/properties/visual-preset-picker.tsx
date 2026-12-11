@@ -4,12 +4,12 @@ import { studioFontFamily } from '@/lib/studio-fonts';
 
 import { Palette } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { triquetraPath, trisquelAngles, trisquelArmPath } from '@/lib/celtic-motifs';
+import { collectionOrnaments, triquetraPath, trisquelAngles, trisquelArmPath } from '@/lib/celtic-motifs';
 import { getVisualPreset, SONCEIBE_LOGO_URL, visualPresets, settingsWithVisualPreset } from '@/lib/visual-presets';
 import { preloadVisualBranding } from '@/lib/visual-branding';
 import { type VisualStyleId } from '@/lib/types';
 
-export function ThemePreviewDecoration({ id }: { id: VisualStyleId }) {
+export function ThemePreviewDecoration({ id, portrait = false }: { id: VisualStyleId; portrait?: boolean }) {
   if (id === 'bosque-da-triquetra' || id === 'pedra-do-trisquel') {
     const engraved = id === 'pedra-do-trisquel';
     const accent = getVisualPreset(id)?.accent;
@@ -31,10 +31,26 @@ export function ThemePreviewDecoration({ id }: { id: VisualStyleId }) {
       </svg>
     );
   }
-  if (id === 'aurea' || id === 'atlantico' || id === 'escena') {
+  if (id === 'aurea' || id === 'escena') {
+    const [width, height] = portrait ? [90, 120] : [160, 100];
+    return (
+      <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${width} ${height}`} aria-hidden="true" fill="none" stroke={getVisualPreset(id)?.accent} strokeLinecap="round" strokeLinejoin="round">
+        {collectionOrnaments(id, width, height).map(ornament => (
+          <path
+            key={`${ornament.x}-${ornament.y}-${ornament.path}`}
+            d={ornament.path}
+            transform={`translate(${ornament.x} ${ornament.y}) scale(${ornament.scaleX} ${ornament.scaleY})`}
+            strokeOpacity={ornament.opacity}
+            strokeWidth={ornament.lineWidth}
+          />
+        ))}
+      </svg>
+    );
+  }
+  if (id === 'atlantico') {
     const color = visualPresets.find(preset => preset.id === id)!.accent;
     return <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke={color}>
-      {id === 'aurea' ? <><rect x="5" y="5" width="150" height="90" opacity=".75" /><rect x="7" y="7" width="146" height="86" opacity=".3" /><path d="M5 14V5H20 M140 5h15v9 M5 86v9h15 M140 95h15v-9" strokeWidth="2" /></> : id === 'atlantico' ? <>{[0,3,6].map(y => <g key={y} opacity={.6-y*.05}><path d={`M0 ${3+y} C50 ${14+y} 100 ${-4+y} 160 ${8+y}`} /><path d={`M0 ${97-y} C50 ${86-y} 100 ${104-y} 160 ${92-y}`} /></g>)}</> : <><path d="M5 20V5h25 M130 5h25v15 M5 80v15h25 M130 95h25V80" /><path d="M9 9h14 M137 9h14 M9 91h14 M137 91h14" opacity=".4" /><path d="M76 94v-3 M80 94v-5 M84 94v-4" /></>}
+      {[0,3,6].map(y => <g key={y} opacity={.6-y*.05}><path d={`M0 ${3+y} C50 ${14+y} 100 ${-4+y} 160 ${8+y}`} /><path d={`M0 ${97-y} C50 ${86-y} 100 ${104-y} 160 ${92-y}`} /></g>)}
     </svg>;
   }
   if (id === 'rustico-ramas') return <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true">
@@ -166,10 +182,12 @@ export function VisualPresetPicker() {
                 className="relative aspect-[16/10] overflow-hidden"
                 style={{ background: `linear-gradient(145deg, ${preset.previewFrom}, ${preset.previewTo})` }}
               >
-                <div
-                  className="absolute inset-1.5 rounded border"
-                  style={{ borderColor: `${preset.accent}99`, boxShadow: `inset 0 0 12px ${preset.accent}22` }}
-                />
+                {preset.id !== 'aurea' && preset.id !== 'escena' && (
+                  <div
+                    className="absolute inset-1.5 rounded border"
+                    style={{ borderColor: `${preset.accent}99`, boxShadow: `inset 0 0 12px ${preset.accent}22` }}
+                  />
+                )}
                 <ThemePreviewDecoration id={preset.id} />
                 {currentProject.settings.showSonCeibeBranding && (
                   // eslint-disable-next-line @next/next/no-img-element

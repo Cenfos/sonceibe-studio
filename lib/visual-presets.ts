@@ -502,9 +502,9 @@ visualPresets.push(
 
 // Three coordinated collections, with restrained motion and clear typography.
 visualPresets.unshift(...([
-  { id: 'aurea', label: 'Áurea', description: 'Oro champán sobre obsidiana. Doble filete fino y esquinas de joyería para un acabado elegante.', previewFrom: '#171614', previewTo: '#30251e', accent: '#e5c994', font: 'IM Fell English', ink: '#fff4df', angle: 135 },
+  { id: 'aurea', label: 'Áurea', description: 'Oro champán sobre obsidiana. Nudos celtas en pequeños medallones de oro tenue.', previewFrom: '#171614', previewTo: '#30251e', accent: '#e5c994', font: 'IM Fell English', ink: '#fff4df', angle: 135 },
   { id: 'atlantico', label: 'Atlántico', description: 'Azul profundo y espuma de mar. Curvas fluidas en los bordes y una composición limpia y luminosa.', previewFrom: '#071e2b', previewTo: '#17545b', accent: '#8ed8ce', font: 'Arial', ink: '#f0fffc', angle: 165 },
-  { id: 'escena', label: 'Escena', description: 'Grafito y cobre. Líneas de escenario, detalles de luz y tipografía firme para actuaciones y estrenos.', previewFrom: '#15131b', previewTo: '#42252c', accent: '#f6ae87', font: 'Trebuchet MS', ink: '#fff2ec', angle: 115 },
+  { id: 'escena', label: 'Escena', description: 'Grafito y cobre. Ramas finas y un roble dibujado en cobre tenue, con tipografía firme.', previewFrom: '#15131b', previewTo: '#42252c', accent: '#f6ae87', font: 'Trebuchet MS', ink: '#fff2ec', angle: 115 },
 ] as const).map(collection => ({
   ...base, ...collection,
   background: { ...base.background, gradientFrom: collection.previewFrom, gradientTo: collection.previewTo, gradientAngle: collection.angle, overlay: 0 },
