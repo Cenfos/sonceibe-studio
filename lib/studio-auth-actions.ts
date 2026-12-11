@@ -6,7 +6,12 @@ import { STUDIO_PUBLIC_ORIGIN, studioPath } from './studio-paths';
 const headers = { 'Cache-Control': 'private, no-store' };
 const emailCallbackUrl = `${STUDIO_PUBLIC_ORIGIN}${studioPath('/access?mode=callback')}`;
 const reply = (body: object, status = 200) => NextResponse.json(body, { status, headers });
-type ProviderFailure = { status?: number; code?: string };
+type ProviderFailure = { status?: number; code?: string; name?: string };
+function isProviderUnavailable(failure: ProviderFailure) {
+  return failure.name === 'AuthUnknownError' ||
+    failure.status === 0 ||
+    (failure.status !== undefined && failure.status >= 500);
+}
 function diagnostic(action: string, failure: ProviderFailure, fallback = 'unknown') {
   const reference = crypto.randomUUID().slice(0, 8);
   // Deliberately exclude email, password, user IDs, tokens and provider messages.
@@ -132,7 +137,7 @@ export async function handleAuth(request: Request, action: string) {
     if (!password || password.length > 128) return reply({ error: 'Introduce tu contraseña.' }, 400);
     const { data, error } = await client.auth.signInWithPassword({ email, password });
     if (error || !data.session || !data.user?.email_confirmed_at) {
-      if (error?.status === 429) return providerError(error, action);
+      if (error && (error.status === 429 || isProviderUnavailable(error))) return providerError(error, action);
       const reference = diagnostic(action, error || {}, !data.session ? 'missing_session' : 'email_unconfirmed');
       const message = error?.code === 'email_not_confirmed'
         ? 'Debes confirmar tu correo antes de entrar.'
@@ -147,6 +152,10 @@ export async function handleAuth(request: Request, action: string) {
   }
 }
 function providerError(failure: ProviderFailure, action: string) {
+  if (isProviderUnavailable(failure)) {
+    const reference = diagnostic(action, failure, failure.name || 'provider_unavailable');
+    return reply({ error: `El servicio de acceso no está disponible en este momento. Inténtalo más tarde. Referencia: ${reference}.` }, 503);
+  }
   const reference = diagnostic(action, failure);
   const passwordAction = ['signup', 'update-password', 'change-password'].includes(action);
   const message = failure.status === 429

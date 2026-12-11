@@ -184,11 +184,27 @@ it('records a provider error code without logging credentials or provider messag
   });
   const response = await handleAuth(request({ email: 'private@example.com', password: 'secret-password' }), 'login');
   expect(response.status).toBe(401);
-  expect((await response.json()).error).toContain('Referencia:');
+  expect((await response.json()).error).toMatch(/Comprueba tu correo y la última contraseña.*Referencia:/);
   const logged = JSON.stringify(warning.mock.calls);
   expect(logged).toContain('invalid_credentials');
   for (const secret of ['private@example.com', 'secret-password', 'private provider detail']) expect(logged).not.toContain(secret);
   warning.mockRestore();
+});
+
+it.each([
+  { status: 526 },
+  { name: 'AuthUnknownError' },
+  { status: 0 },
+])('reports auth service outages on login and recovery (%j)', async (error) => {
+  auth.signInWithPassword.mockResolvedValue({ data: { session: null, user: null }, error });
+  auth.resetPasswordForEmail.mockResolvedValue({ error });
+  const credentials = { email: 'ana@example.com', password: 'long-password' };
+  for (const action of ['login', 'recover']) {
+    const response = await handleAuth(request(credentials), action);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toMatch(/El servicio de acceso no está disponible.*Referencia:/);
+    expect(response.cookies.get(ACCESS_COOKIE)).toBeUndefined();
+  }
 });
 
 it('requires a verified session for account changes and limits updates to display name', async () => {
