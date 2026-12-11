@@ -437,7 +437,7 @@ export function MobileStudioWizard() {
                               <img
                                 src={SONCEIBE_LOGO_URL}
                                 alt=""
-                                className="absolute bottom-3 right-3 h-12 w-12 rounded-full object-cover shadow-lg"
+                                className={`absolute bottom-3 h-12 w-12 rounded-full object-cover shadow-lg ${preset.id === 'galicia-gaita' || preset.id === 'noite-estrelada' ? 'left-1/2 -translate-x-1/2' : 'right-3'}`}
                               />
                             )}
                             <div className="absolute inset-x-4 top-[44%] text-center text-sm font-bold drop-shadow-sm" style={{ color: preset.text.color, fontFamily: studioFontFamily(preset.text.fontFamily || 'sans-serif') }}>

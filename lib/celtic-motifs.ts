@@ -9,7 +9,14 @@ const oakTrunk = 'M0 0 C-1 -2 -.8 -5 -1 -7 C-1.6 -9 -.1 -11 -.8 -13 M-1 -7 C-2 -
 const oakTwigs = 'M-8.3 -11.8 Q-9 -13 -10.3 -13.25 M-7.6 -11.5 Q-8 -10.4 -10 -10.2 M-6 -11 Q-6.1 -12.9 -7.5 -13.5 M-4.1 -11.1 Q-2.7 -12.1 -2.4 -13.2 M-.6 -12 Q-1.7 -13.8 -1.6 -15 M1.1 -12.5 Q2.9 -12.7 3.6 -14.1 M5.4 -12 Q5.4 -13.6 6.7 -14.1 M6 -11.6 Q7.7 -11.4 9.2 -11.6 M7.9 -12 Q8.1 -13.5 9.1 -14';
 const cornerTwig = 'M0 7 C.8 3 -.9 1 1 0 C3 -.9 6 .8 10 -.6 M.4 3.7 Q2 2.4 2.1 1.1 M4 .1 Q5 -.9 5 -2 M6.2 .1 Q7 1.25 8.3 1.35 M.2 5 Q-.8 4.1 -1.1 3';
 
-const scallopPath = 'M-2.7 5 L-3.1 3.3 C-8.8 2.3 -9.6 -2.7 -7 -3.4 C-7.3 -5 -5.2 -6.1 -3.7 -5.5 C-2.7 -7.2 -1 -7.3 0 -6.3 C1 -7.3 2.7 -7.2 3.7 -5.5 C5.2 -6.1 7.3 -5 7 -3.4 C9.6 -2.7 8.8 2.3 3.1 3.3 L2.7 5 Z M0 3 V-5 M-1 3 Q-2.5 -.2 -3.7 -4.2 M-2 3 Q-4.7 1 -6 -2.3 M1 3 Q2.5 -.2 3.7 -4.2 M2 3 Q4.7 1 6 -2.3';
+const panderetaPath = [
+  'M-8.8 1.8 A9 5.9 -24 1 1 8.8 -1.8 A9 5.9 -24 1 1 -8.8 1.8 Z',
+  'M-7.1 1.5 A7.3 4.5 -24 1 1 7.1 -1.5 A7.3 4.5 -24 1 1 -7.1 1.5 Z',
+  'M-8.8 1.8 C-8.1 7.4 4.4 6.3 8.8 -1.8 M-8.8 1.8 L-8.5 3.8',
+  'M-7 4.1 L-5 4.3 M-6.7 5 L-4.8 5.1 M-2.7 4.6 L-.7 4.25 M-2.5 5.4 L-.55 5 M2 3.5 L3.8 2.7 M2.3 4.3 L4.2 3.45 M5.8 1.2 L7 .05 M6.2 1.95 L7.55 .75',
+].join(' ');
+const celticCrossPath = 'M-5.7 -3 A6.4 6.4 0 0 1 -2 -6 M2 -6 A6.4 6.4 0 0 1 5.7 -3 M5.7 1 A6.4 6.4 0 0 1 2 4 M-2 4 A6.4 6.4 0 0 1 -5.7 1 M-2 -9 H2 V-3 H8 V1 H2 V9 H-2 V1 H-8 V-3 H-2 Z';
+const fourLoopKnotPath = 'M0 -3 C-8 -11 -12 0 -7 2 C-4 3 -2 0 0 -3 C8 -11 12 0 7 2 C4 3 2 0 0 -3 Z M-3 0 C-11 8 0 12 2 7 C3 4 0 2 -3 0 C-11 -8 0 -12 2 -7 C3 -4 0 -2 -3 0 Z';
 
 // The long roncón points back over the bag and the punteiro angles down from the neck.
 const gaitaPath = [
@@ -39,14 +46,19 @@ export function collectionOrnaments(style: 'aurea' | 'escena' | 'galicia-gaita' 
   if (style === 'galicia-gaita') {
     return [
       { path: gaitaPath, x: 10.7 * edge, y: height - 5.3 * edge, scaleX: edge * 0.53, scaleY: edge * 0.53, opacity: 0.78, lineWidth: 0.65 },
-      { path: scallopPath, x: 6.5 * edge, y: 6.4 * edge, scaleX: edge * 0.43, scaleY: edge * 0.43, opacity: 0.64, lineWidth: 0.65 },
-      { path: scallopPath, x: width - 6.5 * edge, y: 6.4 * edge, scaleX: edge * 0.43, scaleY: edge * 0.43, opacity: 0.64, lineWidth: 0.65 },
+      { path: panderetaPath, x: width - 8.5 * edge, y: height - 6.9 * edge, scaleX: edge * 0.57, scaleY: edge * 0.57, opacity: 0.74, lineWidth: 0.68 },
+      { path: triquetraPath, x: 7 * edge, y: 7.2 * edge, scaleX: edge * 0.49, scaleY: edge * 0.49, opacity: 0.65, lineWidth: 0.68 },
+      ...trisquelAngles.map(rotation => ({
+        path: trisquelArmPath, x: width - 7 * edge, y: 7.2 * edge,
+        scaleX: edge * 0.51, scaleY: edge * 0.51, opacity: 0.65, lineWidth: 0.75, rotation,
+      })),
     ];
   }
   if (style === 'noite-estrelada') {
     return [
       { path: triquetraPath, x: 7 * edge, y: 7.2 * edge, scaleX: edge * 0.49, scaleY: edge * 0.49, opacity: 0.63, lineWidth: 0.68 },
-      { path: triquetraPath, x: width - 7 * edge, y: height - 7.2 * edge, scaleX: edge * 0.46, scaleY: edge * 0.46, opacity: 0.56, lineWidth: 0.68 },
+      { path: fourLoopKnotPath, x: 7 * edge, y: height - 7.2 * edge, scaleX: edge * 0.49, scaleY: edge * 0.49, opacity: 0.59, lineWidth: 0.65 },
+      { path: celticCrossPath, x: width - 7 * edge, y: height - 7.2 * edge, scaleX: edge * 0.46, scaleY: edge * 0.46, opacity: 0.58, lineWidth: 0.65 },
       ...trisquelAngles.map(rotation => ({
         path: trisquelArmPath, x: width - 7 * edge, y: 7.2 * edge,
         scaleX: edge * 0.51, scaleY: edge * 0.51, opacity: 0.64, lineWidth: 0.75, rotation,

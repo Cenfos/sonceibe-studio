@@ -298,7 +298,7 @@ export const visualPresets: VisualPreset[] = [
   {
     id: 'galicia-gaita',
     label: 'Galicia / Gaita',
-    description: 'Azul galego, vieiras nas esquinas e unha gaita debuxada no bordo inferior.',
+    description: 'Azul galego con gaita e pandeireta no bordo inferior, e dous símbolos celtas arriba.',
     previewFrom: '#123251',
     previewTo: '#355f80',
     accent: '#dbe9f3',
@@ -449,7 +449,7 @@ visualPresets.push(
   },
   {
     ...base, id: 'noite-estrelada', label: 'Noite Estrelada',
-    description: 'Azul noite con estrelas suaves, triquetras e un trisquel en prata tenue.',
+    description: 'Azul noite con estrelas suaves e catro símbolos celtas distintos en prata tenue.',
     previewFrom: '#080e26', previewTo: '#202c55', accent: '#b9c9ef',
     background: { ...base.background, gradientFrom: '#080e26', gradientTo: '#202c55', gradientAngle: 160, overlay: 0.04 },
     text: { ...base.text, fontFamily: 'IM Fell English', fontWeight: 400, fontSize: 78, color: '#f1f4ff', outlineColor: '#080e26', shadowColor: '#080e26', glow: false, lineHeight: 1.28 },

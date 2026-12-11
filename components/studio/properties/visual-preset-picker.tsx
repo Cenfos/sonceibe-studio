@@ -187,7 +187,7 @@ export function VisualPresetPicker() {
                   <img
                     src={SONCEIBE_LOGO_URL}
                     alt=""
-                    className="absolute bottom-2 right-2 h-8 w-8 rounded-full object-cover shadow-lg"
+                    className={`absolute bottom-2 h-8 w-8 rounded-full object-cover shadow-lg ${preset.id === 'galicia-gaita' || preset.id === 'noite-estrelada' ? 'left-1/2 -translate-x-1/2' : 'right-2'}`}
                   />
                 )}
                 <div className="absolute inset-x-2 top-[42%] truncate text-center text-[9px] font-bold drop-shadow-sm" style={{ color: preset.text.color, fontFamily: studioFontFamily(preset.text.fontFamily || 'sans-serif') }}>
