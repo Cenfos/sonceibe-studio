@@ -21,6 +21,8 @@ export type VisualStyleId =
   | 'noite-estrelada'
   | 'papel-e-tinta'
   | 'rustico-ramas'
+  | 'bosque-da-triquetra'
+  | 'pedra-do-trisquel'
   | 'aurea'
   | 'atlantico'
   | 'escena'

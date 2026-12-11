@@ -7,6 +7,7 @@ import { useAudioEngineContext } from '@/lib/audio-engine-context';
 import { reelSettings } from '@/lib/reel';
 import { formatTimecode } from '@/lib/format';
 import { preloadVisualBranding } from '@/lib/visual-branding';
+import { preloadStudioFonts } from '@/lib/studio-fonts';
 import { sanitizeRenderSettings } from '@/lib/render-safety';
 import { VIDEO_PROFILES, settingsForVideoTarget, videoTargetFromOrientation } from '@/lib/video-profiles';
 import { preloadBackgroundImage, renderFrame } from './canvas-renderer';
@@ -82,11 +83,15 @@ export function PreviewPanel() {
 
   useEffect(() => {
     let cancelled = false;
-    void preloadVisualBranding(settings?.visualStyle, settings?.showSonCeibeBranding).then(() => {
+    if (!safeSettings) return;
+    void Promise.all([
+      preloadVisualBranding(safeSettings.visualStyle, safeSettings.showSonCeibeBranding),
+      preloadStudioFonts(safeSettings),
+    ]).then(() => {
       if (!cancelled) draw(audio.audioEl?.currentTime ?? 0);
     });
     return () => { cancelled = true; };
-  }, [settings?.visualStyle, settings?.showSonCeibeBranding, draw, audio.audioEl]);
+  }, [safeSettings, draw, audio.audioEl]);
 
   useEffect(() => {
     if (!audio.isPlaying) {

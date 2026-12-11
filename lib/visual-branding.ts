@@ -1,5 +1,6 @@
 'use client';
 
+import { triquetraPath, trisquelAngles, trisquelArmPath } from './celtic-motifs';
 import type { VisualStyleId } from './types';
 import { SONCEIBE_LOGO_URL, getVisualPreset } from './visual-presets';
 
@@ -475,29 +476,27 @@ function drawSkaTheme(
   h: number,
   minSide: number
 ) {
-  const cell = Math.max(14, minSide * 0.026);
-  const bandH = cell * 2;
-  const columns = Math.ceil(w / cell);
+  const cell = minSide * 0.013;
+  const inset = minSide * 0.045;
+  const tabWidth = Math.min(w * 0.2, minSide * 0.17);
 
   ctx.save();
-  for (let row = 0; row < 2; row++) {
-    for (let col = 0; col < columns; col++) {
-      const dark = (row + col) % 2 === 0;
-      ctx.fillStyle = dark ? 'rgba(12,14,12,0.86)' : 'rgba(242,210,77,0.82)';
-      ctx.fillRect(col * cell, row * cell, cell + 1, cell + 1);
-      ctx.fillRect(col * cell, h - bandH + row * cell, cell + 1, cell + 1);
-    }
-  }
+  ctx.strokeStyle = 'rgba(182,148,110,0.42)';
+  ctx.lineWidth = Math.max(1, minSide * 0.0014);
+  ctx.strokeRect(inset, inset, w - inset * 2, h - inset * 2);
 
-  const stripe = minSide * 0.025;
-  ctx.strokeStyle = 'rgba(108,146,54,0.88)';
-  ctx.lineWidth = stripe;
-  ctx.beginPath();
-  ctx.moveTo(0, bandH + stripe * 1.2);
-  ctx.lineTo(w * 0.18, bandH + stripe * 1.2);
-  ctx.moveTo(w * 0.82, h - bandH - stripe * 1.2);
-  ctx.lineTo(w, h - bandH - stripe * 1.2);
-  ctx.stroke();
+  for (const [x, y, direction] of [[inset, inset, 1], [w - inset, h - inset, -1]]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(direction, direction);
+    ctx.fillStyle = 'rgba(182,148,110,0.48)';
+    for (let column = 0; column < 6; column++) {
+      ctx.fillRect(cell * (column + 1), cell * (1 + column % 2), cell, cell);
+    }
+    ctx.fillStyle = 'rgba(133,145,98,0.65)';
+    ctx.fillRect(cell, cell * 3.65, tabWidth, Math.max(1, cell * 0.17));
+    ctx.restore();
+  }
   ctx.restore();
 }
 
@@ -633,6 +632,61 @@ function drawTabernaTheme(
   ctx.restore();
 }
 
+function drawCelticPresetFrame(
+  ctx: CanvasRenderingContext2D,
+  w: number,
+  h: number,
+  accent: string,
+  engraved: boolean
+) {
+  const side = Math.min(w, h);
+  const inset = side * 0.035;
+  const corner = side * 0.079;
+  const motifScale = side * 0.0031;
+  const motif = new Path2D(engraved ? trisquelArmPath : triquetraPath);
+
+  ctx.save();
+  ctx.strokeStyle = accent;
+  ctx.lineWidth = Math.max(1, side * 0.0014);
+  ctx.globalAlpha = 0.65;
+  ctx.strokeRect(inset, inset, w - 2 * inset, h - 2 * inset);
+  ctx.globalAlpha = 0.28;
+  const inner = inset * 1.3;
+  ctx.strokeRect(inner, inner, w - 2 * inner, h - 2 * inner);
+
+  for (const x of [corner, w - corner]) {
+    for (const y of [corner, h - corner]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(motifScale, motifScale);
+      ctx.lineWidth = 0.65;
+      ctx.lineCap = 'round';
+      ctx.globalAlpha = 0.9;
+      if (engraved) {
+        ctx.fillStyle = '#172328';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.stroke();
+        for (const degrees of trisquelAngles) {
+          ctx.save();
+          ctx.rotate(degrees * Math.PI / 180);
+          ctx.stroke(motif);
+          ctx.restore();
+        }
+      } else {
+        ctx.stroke(motif);
+        ctx.fillStyle = accent;
+        ctx.beginPath();
+        ctx.arc(0, 0, 0.8, 0, 2 * Math.PI);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+  }
+  ctx.restore();
+}
+
 export function drawVisualBranding(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -642,8 +696,8 @@ export function drawVisualBranding(
   showBranding = false,
   borderOnly = false
 ): void {
-  const themed = Boolean(getVisualPreset(style));
-  if (!themed && !showBranding) return;
+  const preset = getVisualPreset(style);
+  if (!preset && !showBranding) return;
 
   const minSide = Math.min(w, h);
   const inset = Math.max(14, minSide * 0.022);
@@ -678,6 +732,8 @@ export function drawVisualBranding(
     drawTabernaTheme(ctx, w, h, minSide, time);
   } else if (style === 'rustico-ramas') {
     drawRusticBranches(ctx, w, h);
+  } else if (preset?.id === 'bosque-da-triquetra' || preset?.id === 'pedra-do-trisquel') {
+    drawCelticPresetFrame(ctx, w, h, preset.accent, preset.id === 'pedra-do-trisquel');
   }
 
   if (style === 'aurea' || style === 'atlantico' || style === 'escena') drawCollectionFrame(ctx, w, h, style, time);

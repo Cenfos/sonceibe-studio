@@ -89,6 +89,9 @@ export const fontOptions = [
   { label: 'Verdana', value: 'Verdana' },
   { label: 'Trebuchet MS', value: 'Trebuchet MS' },
   { label: 'Comic Sans MS', value: 'Comic Sans MS' },
+  { label: 'Comic Neue', value: 'Comic Neue' },
+  { label: 'Uncial Antiqua · celta', value: 'Uncial Antiqua' },
+  { label: 'IM Fell English · imprenta antigua', value: 'IM Fell English' },
 ];
 
 export const sampleBackgroundImages = [

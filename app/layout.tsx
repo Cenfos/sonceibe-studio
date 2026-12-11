@@ -1,4 +1,11 @@
 import './globals.css';
+import '@fontsource/comic-neue/latin-700.css';
+import '@fontsource/comic-neue/latin-400.css';
+import '@fontsource/comic-neue/latin-400-italic.css';
+import '@fontsource/comic-neue/latin-700-italic.css';
+import '@fontsource/im-fell-english/latin-400.css';
+import '@fontsource/im-fell-english/latin-400-italic.css';
+import '@fontsource/uncial-antiqua/latin-400.css';
 import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import { Toaster } from '@/components/ui/sonner';

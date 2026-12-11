@@ -1,5 +1,7 @@
 'use client';
 
+import { studioFontFamily } from '@/lib/studio-fonts';
+
 import { MobileTextControls } from './mobile-text-controls';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { MobileLyricsEditor } from './mobile-lyrics-editor';
@@ -436,7 +438,7 @@ export function MobileStudioWizard() {
                                 className="absolute bottom-3 right-3 h-12 w-12 rounded-full object-cover shadow-lg"
                               />
                             )}
-                            <div className="absolute inset-x-4 top-[44%] text-center text-sm font-bold drop-shadow-sm" style={{ color: preset.text.color, fontFamily: preset.text.fontFamily }}>
+                            <div className="absolute inset-x-4 top-[44%] text-center text-sm font-bold drop-shadow-sm" style={{ color: preset.text.color, fontFamily: studioFontFamily(preset.text.fontFamily || 'sans-serif') }}>
                               Son Ceibe
                             </div>
                           </div>

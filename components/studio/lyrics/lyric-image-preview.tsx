@@ -6,6 +6,7 @@ import { useAudioEngineContext } from '@/lib/audio-engine-context';
 import { sanitizeRenderSettings } from '@/lib/render-safety';
 import type { BackgroundImageClip, ProjectSettings } from '@/lib/types';
 import { VIDEO_PROFILES, settingsForVideoTarget, videoTargetFromOrientation } from '@/lib/video-profiles';
+import { preloadStudioFonts } from '@/lib/studio-fonts';
 import { preloadVisualBranding } from '@/lib/visual-branding';
 import { preloadBackgroundImage, renderFrame } from '../preview/canvas-renderer';
 
@@ -53,6 +54,7 @@ export function LyricImagePreview({ settings, clip, onStop }: {
 
     void preloadBackgroundImage(clip.url);
     void preloadVisualBranding(previewSettings.visualStyle, previewSettings.showSonCeibeBranding);
+    void preloadStudioFonts(previewSettings);
     audioEl.addEventListener('timeupdate', checkEnd);
     audioEl.addEventListener('pause', stop);
     audioEl.addEventListener('ended', stop);

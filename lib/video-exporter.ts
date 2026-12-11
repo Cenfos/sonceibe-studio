@@ -10,6 +10,7 @@ import {
 } from './video-profiles';
 import { preloadBackgroundImage, renderFrame } from '@/components/studio/preview/canvas-renderer';
 import { preloadVisualBranding } from './visual-branding';
+import { preloadStudioFonts } from './studio-fonts';
 import {
   BlobSource,
   BufferTarget,
@@ -170,8 +171,11 @@ async function preloadProjectVisuals(settings: ProjectSettings): Promise<void> {
   for (const clip of bg.imageClips ?? []) if (clip.url) sources.add(clip.url);
 
   for (const clip of bg.photoClips ?? []) if (clip.url) sources.add(clip.url);
-  await Promise.all(Array.from(sources).map(preloadBackgroundImage));
-  await preloadVisualBranding(settings.visualStyle, settings.showSonCeibeBranding);
+  await Promise.all([
+    ...Array.from(sources, preloadBackgroundImage),
+    preloadVisualBranding(settings.visualStyle, settings.showSonCeibeBranding),
+    preloadStudioFonts(settings),
+  ]);
 }
 
 export async function createProjectMp4(options: Mp4ExportOptions): Promise<Mp4ExportResult> {

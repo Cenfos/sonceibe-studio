@@ -9,6 +9,7 @@ import { reelSettings, validateReel, reelLyricsIssue } from '@/lib/reel';
 import { createReelMp4 } from '@/lib/reel-exporter';
 import { preloadBackgroundImage, renderFrame } from './preview/canvas-renderer';
 import { preloadVisualBranding } from '@/lib/visual-branding';
+import { preloadStudioFonts } from '@/lib/studio-fonts';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { ReelLyricsEditor } from './reel-lyrics-editor';
@@ -65,6 +66,7 @@ export function ReelDialog({ fromTimeline = false, onRequestAudio, onManualDesig
     Promise.all([
       ...[bg.imageUrl, ...bg.images, ...bg.imageClips.map(c => c.url), ...(bg.photoClips || []).map(c => c.url)].filter(Boolean).map(preloadBackgroundImage),
       preloadVisualBranding(settings.visualStyle || 'default'),
+      preloadStudioFonts(settings),
     ]).then(() => {
       if (cancelled || !canvas.current) return;
       const ctx = canvas.current.getContext('2d');

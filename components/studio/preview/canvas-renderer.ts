@@ -1,6 +1,7 @@
 import { drawAdjustedVideo } from '@/lib/video-adjustments';
 import { parseLyricChords } from '@/lib/lyric-chords';
-import { defaultTitleStyle, type AnimationType, type ImageFitMode, type ImagePlacement, type LyricLine, type ProjectSettings } from '@/lib/types';
+import type { AnimationType, ImageFitMode, ImagePlacement, LyricLine, ProjectSettings } from '@/lib/types';
+import { projectTitleStyle, studioFontFamily } from '@/lib/studio-fonts';
 import { drawVisualBranding } from '@/lib/visual-branding';
 import { getVisualPreset } from '@/lib/visual-presets';
 import { isDefaultProjectTitle } from '@/lib/project-title';
@@ -353,7 +354,7 @@ function getScrollLyricsLayout(
   const heights: number[] = [];
 
   ctx.save();
-  ctx.font = String(t.fontWeight) + ' ' + fontSize + 'px ' + t.fontFamily + ', sans-serif';
+  ctx.font = String(t.fontWeight) + ' ' + fontSize + 'px ' + studioFontFamily(t.fontFamily) + ', sans-serif';
   for (const line of lines) {
     const { text, chords } = parseLyricChords(line.text, (value) => {
       if (t.transform === 'uppercase') return value.toUpperCase();
@@ -459,7 +460,7 @@ function drawLyricLine(
 
   const renderScale = Math.min(w, h) / 1080;
   const fontSize = t.fontSize * renderScale;
-  ctx.font = `${t.fontWeight} ${fontSize}px ${t.fontFamily}, sans-serif`;
+  ctx.font = `${t.fontWeight} ${fontSize}px ${studioFontFamily(t.fontFamily)}, sans-serif`;
   ctx.textAlign = t.align === 'left' ? 'left' : t.align === 'right' ? 'right' : 'center';
   ctx.textBaseline = 'middle';
 
@@ -483,7 +484,7 @@ function drawLyricLine(
   const maxWidth = w * 0.8;
   const lyricFont = ctx.font;
   const chordSize = fontSize * 0.65;
-  const chordFont = `700 ${chordSize}px ${t.fontFamily}, sans-serif`;
+  const chordFont = `700 ${chordSize}px ${studioFontFamily(t.fontFamily)}, sans-serif`;
   const chordWidths = new Map<string, number>();
   if (chords.length) {
     ctx.font = chordFont;
@@ -633,7 +634,7 @@ function drawChordGuide(
 
   const renderScale = Math.min(w, h) / 1080;
   const maxWidth = w * 0.84;
-  const fontFamily = settings.text.fontFamily || 'Inter';
+  const fontFamily = studioFontFamily(settings.text.fontFamily || 'Inter');
   const sectionSize = 30 * renderScale;
   let chordSize = 48 * renderScale;
   const minChordSize = 28 * renderScale;
@@ -682,12 +683,7 @@ function drawProjectTitle(
 ) {
   if (settings.showTitle === false || time < 0 || isDefaultProjectTitle(settings.title)) return;
 
-  const presetTitle = getVisualPreset(settings.visualStyle)?.title ?? {};
-  const titleStyle = {
-    ...defaultTitleStyle,
-    ...presetTitle,
-    ...(settings.titleStyle ?? {}),
-  };
+  const titleStyle = projectTitleStyle(settings);
   const rawTitle = settings.title.trim();
   const title = titleStyle.uppercase ? rawTitle.toLocaleUpperCase('gl-ES') : rawTitle;
   if (!title) return;
@@ -698,7 +694,7 @@ function drawProjectTitle(
   const maxWidth = w * (settings.visualStyle === 'sonceibe' ? 0.78 : 0.84);
   let fontSize = titleStyle.fontSize * renderScale;
   const minTitleSize = Math.max(30 * renderScale, fontSize * 0.62);
-  const fontFamily = titleStyle.fontFamily || 'Inter';
+  const fontFamily = studioFontFamily(titleStyle.fontFamily || 'Inter');
   const fontStyle = titleStyle.fontStyle === 'italic' ? 'italic' : 'normal';
 
   ctx.save();

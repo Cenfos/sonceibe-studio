@@ -1,12 +1,36 @@
 'use client';
 
+import { studioFontFamily } from '@/lib/studio-fonts';
+
 import { Palette } from 'lucide-react';
 import { useStore } from '@/lib/store';
-import { SONCEIBE_LOGO_URL, visualPresets, settingsWithVisualPreset } from '@/lib/visual-presets';
+import { triquetraPath, trisquelAngles, trisquelArmPath } from '@/lib/celtic-motifs';
+import { getVisualPreset, SONCEIBE_LOGO_URL, visualPresets, settingsWithVisualPreset } from '@/lib/visual-presets';
 import { preloadVisualBranding } from '@/lib/visual-branding';
 import { type VisualStyleId } from '@/lib/types';
 
 export function ThemePreviewDecoration({ id }: { id: VisualStyleId }) {
+  if (id === 'bosque-da-triquetra' || id === 'pedra-do-trisquel') {
+    const engraved = id === 'pedra-do-trisquel';
+    const accent = getVisualPreset(id)?.accent;
+    return (
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 100" aria-hidden="true" fill="none" stroke={accent}>
+        <rect x="5" y="5" width="150" height="90" strokeOpacity=".65" />
+        <rect x="7" y="7" width="146" height="86" strokeOpacity=".28" />
+        {[13, 147].flatMap(x => [13, 87].map(y => (
+          <g key={`${x}-${y}`} transform={`translate(${x} ${y}) scale(.55)`} strokeWidth="1.25" strokeLinecap="round">
+            {engraved ? <>
+              <circle r="10" fill="#172328" />
+              {trisquelAngles.map(angle => <path key={angle} d={trisquelArmPath} transform={`rotate(${angle})`} />)}
+            </> : <>
+              <path d={triquetraPath} />
+              <circle r=".8" fill={accent} />
+            </>}
+          </g>
+        )))}
+      </svg>
+    );
+  }
   if (id === 'aurea' || id === 'atlantico' || id === 'escena') {
     const color = visualPresets.find(preset => preset.id === id)!.accent;
     return <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 100" preserveAspectRatio="none" aria-hidden="true" fill="none" stroke={color}>
@@ -45,19 +69,17 @@ export function ThemePreviewDecoration({ id }: { id: VisualStyleId }) {
 
   if (id === 'ska-ceibe') {
     return (
-      <>
-        <div className="absolute inset-x-0 top-0 grid h-4 grid-cols-8">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div key={`ska-top-${index}`} className={index % 2 ? 'bg-yellow-300/80' : 'bg-black/80'} />
-          ))}
-        </div>
-        <div className="absolute inset-x-0 bottom-0 grid h-4 grid-cols-8">
-          {Array.from({ length: 8 }).map((_, index) => (
-            <div key={`ska-bottom-${index}`} className={index % 2 ? 'bg-black/80' : 'bg-yellow-300/80'} />
-          ))}
-        </div>
-        <div className="absolute left-2 top-5 h-1.5 w-12 -rotate-6 bg-lime-500/70" />
-      </>
+      <svg className="absolute inset-0 h-full w-full" viewBox="0 0 160 100" aria-hidden="true">
+        <rect x="5" y="5" width="150" height="90" fill="none" stroke="#b6946e" strokeOpacity=".42" />
+        {['translate(8 8)', 'translate(152 92) rotate(180)'].map(transform => (
+          <g key={transform} transform={transform}>
+            {Array.from({ length: 6 }, (_, index) => (
+              <rect key={index} x={index * 2} y={index % 2 * 2} width="2" height="2" fill="#b6946e" fillOpacity=".65" />
+            ))}
+            <path d="M0 6h17" stroke="#859162" strokeOpacity=".75" />
+          </g>
+        ))}
+      </svg>
     );
   }
 
@@ -157,7 +179,7 @@ export function VisualPresetPicker() {
                     className="absolute bottom-2 right-2 h-8 w-8 rounded-full object-cover shadow-lg"
                   />
                 )}
-                <div className="absolute inset-x-2 top-[42%] truncate text-center text-[9px] font-bold drop-shadow-sm" style={{ color: preset.text.color, fontFamily: preset.text.fontFamily }}>
+                <div className="absolute inset-x-2 top-[42%] truncate text-center text-[9px] font-bold drop-shadow-sm" style={{ color: preset.text.color, fontFamily: studioFontFamily(preset.text.fontFamily || 'sans-serif') }}>
                   {preset.label}
                 </div>
               </div>

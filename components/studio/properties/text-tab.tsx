@@ -1,5 +1,7 @@
 'use client';
 
+import { studioFontFamily } from '@/lib/studio-fonts';
+
 import { useStore } from '@/lib/store';
 import { ControlRow, ColorInput, SliderRow, ToggleRow } from './controls';
 import { fontOptions } from '@/lib/mock-data';
@@ -91,7 +93,7 @@ export function TextTab() {
             </SelectTrigger>
             <SelectContent>
               {fontOptions.map((f) => (
-                <SelectItem key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                <SelectItem key={f.value} value={f.value} style={{ fontFamily: studioFontFamily(f.value) }}>
                   {f.label}
                 </SelectItem>
               ))}
@@ -234,7 +236,7 @@ export function TextTab() {
             </SelectTrigger>
             <SelectContent>
               {fontOptions.map((f) => (
-                <SelectItem key={f.value} value={f.value} style={{ fontFamily: f.value }}>
+                <SelectItem key={f.value} value={f.value} style={{ fontFamily: studioFontFamily(f.value) }}>
                   {f.label}
                 </SelectItem>
               ))}

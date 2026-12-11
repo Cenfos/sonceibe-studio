@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { createDefaultProjectSettings } from '../../lib/types';
+import { getVisualPreset, settingsWithVisualPreset } from '../../lib/visual-presets';
 import { validateProject, parseProjectList } from '../../lib/project-validation';
 import { loadProjectStorage, saveProjectStorage } from '../../lib/project-storage';
 import { readPortableProjectFile, downloadCurrentProject } from '../../lib/project/download-current-project';
@@ -18,6 +19,21 @@ it('validates projects and supplies older settings without losing Reel lyrics or
   // In-progress boundary edits must survive reload even before the end is fixed.
   saved.settings.reel.end = 30;
   expect(validateProject(saved).settings.reel?.start).toBe(40);
+});
+
+it.each(['bosque-da-triquetra', 'pedra-do-trisquel'] as const)('restores the %s preset after saving a project', (id) => {
+  const saved = project();
+  const preset = getVisualPreset(id);
+  expect(preset).not.toBeNull();
+  saved.settings = { ...saved.settings, ...settingsWithVisualPreset(saved.settings, preset!) };
+  const db = storage();
+
+  saveProjectStorage(db, 'projects', [saved]);
+
+  expect(loadProjectStorage(db, 'projects').projects?.[0]?.settings).toMatchObject({
+    visualStyle: id,
+    titleStyle: { fontFamily: 'Uncial Antiqua' },
+  });
 });
 
 it('rejects malformed nested settings, unsafe resources and nonfinite times', () => {

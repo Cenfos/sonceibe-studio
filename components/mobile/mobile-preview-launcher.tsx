@@ -8,6 +8,7 @@ import { useAudioEngineContext } from '@/lib/audio-engine-context';
 import { formatTime } from '@/lib/format';
 import { preloadBackgroundImage, renderFrame } from '@/components/studio/preview/canvas-renderer';
 import { preloadVisualBranding } from '@/lib/visual-branding';
+import { preloadStudioFonts } from '@/lib/studio-fonts';
 import { settingsForVideoTarget } from '@/lib/video-profiles';
 
 const WIDTH = 720;
@@ -65,6 +66,7 @@ export function MobilePreviewLauncher() {
     Promise.all([
       ...sources.map((src) => preloadBackgroundImage(src)),
       preloadVisualBranding(mobileSettings.visualStyle, mobileSettings.showSonCeibeBranding),
+      preloadStudioFonts(mobileSettings),
     ]).then(() => {
       if (!cancelled) draw(audio.audioEl?.currentTime ?? audio.currentTime);
     });
