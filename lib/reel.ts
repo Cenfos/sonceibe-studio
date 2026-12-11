@@ -10,7 +10,7 @@ export function emptyStyle(settings: ProjectSettings): Partial<ProjectSettings> 
         ? { type: 'color' as const, color: '#000000' } : {}),
     },
     text: { ...defaultTextStyle }, titleStyle: { ...defaultTitleStyle },
-    animation: { ...defaultAnimation }, effects: { ...defaultEffects, overlay: 0 },
+    animation: { ...defaultAnimation, photoTransition: settings.animation.photoTransition }, effects: { ...defaultEffects, overlay: 0 },
   };
 }
 

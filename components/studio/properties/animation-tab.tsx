@@ -1,7 +1,7 @@
 'use client';
 
 import { useStore } from '@/lib/store';
-import { ControlRow, ColorInput, SliderRow } from './controls';
+import { ControlRow, ColorInput, SliderRow, ToggleRow } from './controls';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import {
@@ -27,6 +27,20 @@ const animations = [
 ] as const;
 
 const exitAnimations = animations.filter((animation) => animation.v !== 'karaoke');
+
+export function PhotoTransitionControl() {
+  const { currentProject, updateAnimation } = useStore();
+  if (!currentProject) return null;
+  return (
+    <ControlRow label="Transición entre fotografías">
+      <ToggleRow
+        label="Fundido breve"
+        checked={currentProject.settings.animation.photoTransition === 'fade'}
+        onChange={enabled => updateAnimation({ photoTransition: enabled ? 'fade' : 'cut' })}
+      />
+    </ControlRow>
+  );
+}
 
 export function AnimationTab() {
   const { currentProject, updateAnimation } = useStore();
@@ -62,6 +76,8 @@ export function AnimationTab() {
           })}
         </div>
       </ControlRow>
+
+      <PhotoTransitionControl />
 
       <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-medium">Ajustes avanzados de animación</summary><div className="mt-4 space-y-5">
       <ControlRow label="Animación de salida">

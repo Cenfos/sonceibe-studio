@@ -46,6 +46,7 @@ import { LyricsSyncDialog } from '@/components/studio/lyrics/lyrics-sync-dialog'
 import { MobileOrientationGate } from '@/components/studio/mobile-orientation-gate';
 import { MobileExportDialog } from '@/components/mobile/mobile-export-dialog';
 import { SONCEIBE_LOGO_URL, getVisualPreset, visualPresets, settingsWithVisualPreset } from '@/lib/visual-presets';
+import { PhotoTransitionControl } from '@/components/studio/properties/animation-tab';
 import { ThemePreviewDecoration } from '@/components/studio/properties/visual-preset-picker';
 import { type VisualStyleId } from '@/lib/types';
 import { toast } from 'sonner';
@@ -397,6 +398,10 @@ export function MobileStudioWizard() {
           {step === 3 && (
             <div className="space-y-4">
               <MobileTextControls />
+              <details className="rounded-lg border border-border p-3">
+                <summary className="cursor-pointer text-sm font-medium">Animación</summary>
+                <div className="mt-4"><PhotoTransitionControl /></div>
+              </details>
               <Button variant="outline" className="w-full" onClick={() => updateSettings(emptyStyle(currentProject.settings))}>Quitar estilo preparado</Button>
                 <Card className="p-5 space-y-4">
                   <div className="flex items-start gap-3">

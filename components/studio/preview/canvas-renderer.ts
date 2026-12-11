@@ -1,4 +1,5 @@
 import { drawAdjustedVideo } from '@/lib/video-adjustments';
+import { activePhotoSpan, interpolatedScrollOffset, photoFadeOpacity, smoothStep, type ScrollKeyframe } from '@/lib/media-transitions';
 import { parseLyricChords } from '@/lib/lyric-chords';
 import type { AnimationType, ImageFitMode, ImagePlacement, LyricLine, ProjectSettings } from '@/lib/types';
 import { projectTitleStyle, studioFontFamily } from '@/lib/studio-fonts';
@@ -13,6 +14,7 @@ interface ScrollLyricsLayout {
   heights: number[];
   centers: number[];
   hasChordGuide: boolean;
+  keyframes: ScrollKeyframe[];
 }
 const scrollLyricsLayerCache = new WeakMap<CanvasRenderingContext2D, CanvasRenderingContext2D>();
 const scrollLyricsLayoutCache = new WeakMap<ProjectSettings, Map<string, ScrollLyricsLayout>>();
@@ -168,24 +170,30 @@ function drawPlacedImage(ctx: CanvasRenderingContext2D, image: HTMLImageElement,
   ctx.restore();
 }
 
-function getBackgroundImageSource(settings: ProjectSettings, time: number): string {
+function backgroundPhoto(settings: ProjectSettings, time: number) {
   const bg = settings.background;
-
-  if (bg.type === 'images' && bg.images.length > 0) {
-    const imageMode = bg.imageMode ?? 'auto';
-
-    if (imageMode === 'manual') {
-      const clips = bg.imageClips ?? [];
-      const activeClip = clips.find((clip) => time >= clip.start && time < clip.end);
-      return activeClip?.url || '';
-    }
-
-    const interval = Math.max(0.5, bg.imageDuration ?? 5);
-    const index = Math.floor(time / interval) % bg.images.length;
-    return bg.images[index] || bg.imageUrl;
+  const fade = settings.animation.photoTransition === 'fade';
+  if (bg.type === 'images' && bg.imageMode === 'manual') {
+    const span = bg.imageClips?.length ? activePhotoSpan(bg.imageClips, time, 'first') : undefined;
+    return {
+      url: span?.clip.url ?? '',
+      placement: span?.clip.placement ?? bg.imagePlacement,
+      opacity: fade && span ? photoFadeOpacity(time, span.start, span.end, span.start > 0, (settings.audioDuration <= 0 || span.end < settings.audioDuration)) : 1,
+    };
   }
-
-  return bg.imageUrl;
+  if (bg.type === 'images' && bg.images.length > 0) {
+    const interval = Math.max(0.5, bg.imageDuration ?? 5);
+    const slot = Math.floor(Math.max(0, time) / interval);
+    const total = bg.images.length;
+    const index = slot % total;
+    const url = bg.images[index] || bg.imageUrl;
+    const start = slot * interval;
+    const end = start + interval;
+    const fadeIn = slot > 0 && url !== bg.images[(index + total - 1) % total];
+    const fadeOut = (settings.audioDuration <= 0 || end < settings.audioDuration) && url !== bg.images[(index + 1) % total];
+    return { url, placement: bg.imagePlacement, opacity: fade ? photoFadeOpacity(time, start, end, fadeIn, fadeOut) : 1 };
+  }
+  return { url: bg.imageUrl, placement: bg.imagePlacement, opacity: 1 };
 }
 
 function drawBackground(
@@ -231,9 +239,10 @@ function drawBackground(
     } else ctx.fillStyle = '#000000';
     ctx.fillRect(0, 0, w, h);
 
-    const src = getBackgroundImageSource(settings, time);
-    const image = getCachedImage(src);
+    const photo = backgroundPhoto(settings, time);
+    const image = getCachedImage(photo.url);
     if (image?.complete && image.naturalWidth > 0) {
+      ctx.globalAlpha = photo.opacity;
       drawPlacedImage(
         ctx,
         image,
@@ -243,7 +252,7 @@ function drawBackground(
         time,
         fx.kenburns,
         fx.kenburnsIntensity,
-        bg.type === 'images' && bg.imageMode === 'manual' ? bg.imageClips.find(clip => time >= clip.start && time < clip.end)?.placement ?? bg.imagePlacement : bg.imagePlacement
+        photo.placement
       );
     }
   } else if (bg.type === 'video') {
@@ -384,7 +393,17 @@ function getScrollLyricsLayout(
   for (let index = 1; index < lines.length; index += 1) {
     centers.push(centers[index - 1] + (heights[index - 1] + heights[index]) / 2 + gap);
   }
-  const layout = { lines, heights, centers, hasChordGuide: settings.lyrics.some(line => isStudioGuideLine(line.text)) };
+  const keyframes: ScrollKeyframe[] = [];
+  lines.forEach((line, index) => {
+    const previous = keyframes[keyframes.length - 1];
+    if (previous?.time === line.start) {
+      previous.index = index;
+      previous.offset = centers[index];
+    } else {
+      keyframes.push({ time: line.start, index, offset: centers[index] });
+    }
+  });
+  const layout = { lines, heights, centers, keyframes, hasChordGuide: settings.lyrics.some(line => isStudioGuideLine(line.text)) };
   cache.set(key, layout);
   return layout;
 }
@@ -396,29 +415,20 @@ function drawScrollingLyrics(
   time: number
 ) {
   const layout = getScrollLyricsLayout(ctx, w, h, settings);
-  const { lines, heights, centers } = layout;
+  const { lines, heights, centers, keyframes } = layout;
   if (!lines.length || time < lines[0].start) return;
   const renderScale = Math.min(w, h) / 1080;
   const hasTimedLines = lines.some((line) => line.start > 0 || line.end > line.start);
-  let currentIndex = 0;
-  if (hasTimedLines) {
-    for (let index = 0; index < lines.length; index += 1) {
-      if (lines[index].start <= time) currentIndex = index;
-      else break;
-    }
-  }
-
-  let progress = 0;
-  let scrollOffset = centers[currentIndex];
-  if (hasTimedLines && currentIndex < lines.length - 1) {
-    const current = lines[currentIndex];
-    const next = lines[currentIndex + 1];
-    const transitionDuration = next.start > current.start
-      ? next.start - current.start
-      : Math.max(0.05, current.end - current.start);
-    progress = clamp01((time - current.start) / transitionDuration);
-    scrollOffset += (centers[currentIndex + 1] - centers[currentIndex]) * progress;
-  }
+  let cue = 0;
+  while (cue < keyframes.length - 1 && keyframes[cue + 1].time <= time) cue++;
+  const current = keyframes[cue];
+  const next = keyframes[cue + 1];
+  const currentIndex = hasTimedLines ? current.index : 0;
+  let scrollOffset = hasTimedLines ? interpolatedScrollOffset(keyframes, cue, time) : 0;
+  const scrollIndex = next && hasTimedLines
+    ? currentIndex + (next.index - currentIndex) * (scrollOffset - current.offset) / (next.offset - current.offset)
+    : currentIndex;
+  const entry = hasTimedLines ? smoothStep((time - lines[0].start) / 0.24) : 1;
 
   const title = projectTitleStyle(settings);
   const titleVisible = settings.showTitle !== false && !isDefaultProjectTitle(settings.title) && !!settings.title.trim();
@@ -443,10 +453,9 @@ function drawScrollingLyrics(
     if (end > start) {
       const exit = clamp01((time - start) / (end - start));
       if (exit === 1) return;
-      scrollOffset += (anchorY - viewportTop + heights[currentIndex] / 2 + fade * 0.18) * exit ** 1.25;
+      scrollOffset += (anchorY - viewportTop + heights[currentIndex] / 2 + fade * 0.18) * smoothStep(exit);
     }
   }
-  const scrollIndex = currentIndex + progress;
 
   let layer = scrollLyricsLayerCache.get(ctx);
   if (!layer) {
@@ -459,7 +468,7 @@ function drawScrollingLyrics(
   layer.clearRect(0, 0, w, h);
   for (let index = 0; index < lines.length; index += 1) {
     const y = anchorY + centers[index] - scrollOffset;
-    const halfHeight = heights[index] / 2;
+    const halfHeight = heights[index] / 2 + settings.text.fontSize * renderScale * 0.4;
     if (y + halfHeight < viewportTop || y - halfHeight > viewportBottom) continue;
     const distance = Math.abs(index - scrollIndex);
     const opacity = Math.max(0.2, 1 - Math.min(1, distance * 0.36));
@@ -478,7 +487,10 @@ function drawScrollingLyrics(
   layer.fillStyle = mask;
   layer.fillRect(0, 0, w, h);
   layer.restore();
+  ctx.save();
+  ctx.globalAlpha = entry;
   ctx.drawImage(layer.canvas, 0, 0);
+  ctx.restore();
 }
 
 function drawLyricLine(
@@ -844,27 +856,34 @@ export function renderFrame(
   video?: HTMLVideoElement | null
 ) {
   const videoStyle = settings.background.type === 'video' && Boolean(getVisualPreset(settings.visualStyle));
-  if (videoStyle) settings = {
+  const backgroundSettings = videoStyle ? {
     ...settings, background: { ...settings.background, overlay: 0, blur: 0 },
     effects: { ...settings.effects, overlay: 0, blur: 0, particles: false, lightleaks: false, vignette: false },
-  };
+  } : settings;
   ctx.clearRect(0, 0, w, h);
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
-  drawBackground(ctx, w, h, settings, time, video);
+  drawBackground(ctx, w, h, backgroundSettings, time, video);
   // Photos replace only the chosen interval; the main background remains unchanged.
-  const photo = [...(settings.background.photoClips ?? [])].reverse().find(clip => time >= clip.start && time < clip.end);
-  if (photo) {
+  const photoClips = settings.background.photoClips;
+  const photoSpan = photoClips?.length ? activePhotoSpan(photoClips, time, 'last') : undefined;
+  const photo = photoSpan?.clip;
+  if (photo && photoSpan) {
     const image = getCachedImage(photo.url);
     if (image?.complete && image.naturalWidth > 0) {
+      ctx.save();
+      if (settings.animation.photoTransition === 'fade') {
+        ctx.globalAlpha = photoFadeOpacity(time, photoSpan.start, photoSpan.end, photoSpan.start > 0, (settings.audioDuration <= 0 || photoSpan.end < settings.audioDuration));
+      }
       if ((photo.placement?.scale ?? 100) >= 100) { ctx.fillStyle = '#000000'; ctx.fillRect(0, 0, w, h); }
       drawPlacedImage(ctx, image, w, h, settings.background.imageFit ?? 'contain', time, false, 0, photo.placement);
+      ctx.restore();
     }
   }
   const animatedStyle = settings.animateStyleBackground === true;
   drawStyleAtmosphere(ctx, w, h, settings.visualStyle, time, animatedStyle);
   drawText(ctx, w, h, settings, time);
-  drawEffects(ctx, w, h, settings, time);
+  drawEffects(ctx, w, h, backgroundSettings, time);
   drawProjectTitle(ctx, w, h, settings, time);
   drawChordGuide(ctx, w, h, settings, time);
   drawVisualBranding(ctx, w, h, settings.visualStyle, animatedStyle ? time : 0, settings.showSonCeibeBranding, videoStyle);

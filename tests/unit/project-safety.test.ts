@@ -47,6 +47,15 @@ it('persists optional prepared-style background animation', () => {
   }
 });
 
+it('persists the selected photo transition and accepts projects without it', () => {
+  const saved = project();
+  const db = storage();
+  expect(validateProject(saved).settings.animation.photoTransition).toBeUndefined();
+  saved.settings.animation.photoTransition = 'fade';
+  saveProjectStorage(db, 'projects', [saved]);
+  expect(loadProjectStorage(db, 'projects').projects[0]?.settings.animation.photoTransition).toBe('fade');
+});
+
 it('rejects malformed nested settings, unsafe resources and nonfinite times', () => {
   const saved = project();
   for (const settings of [null, { title: 'Bad', lyrics: {} }, { title: 'Bad', effects: { particlesCount: 1e9 } }, { title: 'Bad', audioUrl: 'javascript:alert(1)' }, { title: 'Bad', audioDuration: NaN }]) {

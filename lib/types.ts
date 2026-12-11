@@ -161,6 +161,7 @@ export interface AnimationConfig {
   duration: number;
   karaokeColor: string;
   wordStagger: number;
+  photoTransition?: 'cut' | 'fade';
 }
 
 export interface EffectsConfig {

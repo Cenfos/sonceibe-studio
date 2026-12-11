@@ -43,7 +43,7 @@ const settingsSchema = z.object({
     videoAdjustments: z.object({ brightness: number.min(0).max(200), contrast: number.min(0).max(200), saturation: number.min(0).max(200), sharpness: number.min(0).max(100) }),
   }).partial(),
   text: textStyle, titleStyle,
-  animation: z.object({ in: animationType, out: animationType, duration: number, karaokeColor: text, wordStagger: number }).partial(),
+  animation: z.object({ in: animationType, out: animationType, duration: number, karaokeColor: text, wordStagger: number, photoTransition: z.enum(['cut', 'fade']) }).partial(),
   effects: z.object({
     kenburns: z.boolean(), kenburnsIntensity: number, blur: number, overlay: number, overlayColor: text,
     particles: z.boolean(), particlesCount: number.min(0).max(1_000), lightleaks: z.boolean(),
