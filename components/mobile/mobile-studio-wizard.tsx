@@ -410,6 +410,12 @@ export function MobileStudioWizard() {
                   </div>
 
                   <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={!!settings.showSonCeibeBranding} onChange={event => updateSettings({ showSonCeibeBranding: event.target.checked })} />Mostrar logotipo de Son Ceibe</label>
+                  {selectedPreset && (
+                    <label className="flex min-h-11 items-center gap-2 text-sm">
+                      <input type="checkbox" checked={settings.animateStyleBackground === true} onChange={event => updateSettings({ animateStyleBackground: event.target.checked })} />
+                      Animar fondo del estilo
+                    </label>
+                  )}
                   <div className="grid grid-cols-2 gap-3">
                     {visualPresets.map((preset) => {
                       const active = effectiveStyle === preset.id;

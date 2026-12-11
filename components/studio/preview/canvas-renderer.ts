@@ -2,6 +2,7 @@ import { drawAdjustedVideo } from '@/lib/video-adjustments';
 import { parseLyricChords } from '@/lib/lyric-chords';
 import type { AnimationType, ImageFitMode, ImagePlacement, LyricLine, ProjectSettings } from '@/lib/types';
 import { projectTitleStyle, studioFontFamily } from '@/lib/studio-fonts';
+import { drawStyleAtmosphere } from '@/lib/style-atmosphere';
 import { drawVisualBranding } from '@/lib/visual-branding';
 import { getVisualPreset } from '@/lib/visual-presets';
 import { isDefaultProjectTitle } from '@/lib/project-title';
@@ -11,7 +12,9 @@ interface ScrollLyricsLayout {
   lines: LyricLine[];
   heights: number[];
   centers: number[];
+  hasChordGuide: boolean;
 }
+const scrollLyricsLayerCache = new WeakMap<CanvasRenderingContext2D, CanvasRenderingContext2D>();
 const scrollLyricsLayoutCache = new WeakMap<ProjectSettings, Map<string, ScrollLyricsLayout>>();
 
 function clamp01(value: number): number {
@@ -381,7 +384,7 @@ function getScrollLyricsLayout(
   for (let index = 1; index < lines.length; index += 1) {
     centers.push(centers[index - 1] + (heights[index - 1] + heights[index]) / 2 + gap);
   }
-  const layout = { lines, heights, centers };
+  const layout = { lines, heights, centers, hasChordGuide: settings.lyrics.some(line => isStudioGuideLine(line.text)) };
   cache.set(key, layout);
   return layout;
 }
@@ -417,25 +420,65 @@ function drawScrollingLyrics(
     scrollOffset += (centers[currentIndex + 1] - centers[currentIndex]) * progress;
   }
 
-  const chordGuideCenter = Math.min(h * 0.34, Math.min(w, h) * 0.36);
-  const viewportTop = Math.max(h * 0.32, chordGuideCenter + 64 * renderScale);
-  const viewportBottom = h * 0.93;
-  const anchorY = (viewportTop + viewportBottom) / 2;
+  const title = projectTitleStyle(settings);
+  const titleVisible = settings.showTitle !== false && !isDefaultProjectTitle(settings.title) && !!settings.title.trim();
+  const titleBottom = titleVisible
+    ? titleBaseline(w, h, title.topOffset) + (title.fontSize * 0.55 + 12) * renderScale
+    : h * 0.045;
+  const guideBottom = layout.hasChordGuide
+    ? Math.min(h * 0.34, Math.min(w, h) * 0.36) + 56 * renderScale
+    : 0;
+  const viewportTop = Math.max(titleBottom, guideBottom);
+  const viewportBottom = h * 0.95;
+  const anchorY = viewportTop + (viewportBottom - viewportTop) * 0.63;
+  const fade = (viewportBottom - viewportTop) * 0.24;
+  if (fade <= 0) return;
+
+  if (hasTimedLines && currentIndex === lines.length - 1) {
+    const last = lines[currentIndex];
+    const end = settings.audioDuration > 0
+      ? Math.min(settings.audioDuration, last.end + 1.6)
+      : last.end;
+    const start = Math.max(last.start, Math.min(last.end - 0.12, end - 2.2));
+    if (end > start) {
+      const exit = clamp01((time - start) / (end - start));
+      if (exit === 1) return;
+      scrollOffset += (anchorY - viewportTop + heights[currentIndex] / 2 + fade * 0.18) * exit ** 1.25;
+    }
+  }
   const scrollIndex = currentIndex + progress;
 
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(0, viewportTop, w, viewportBottom - viewportTop);
-  ctx.clip();
+  let layer = scrollLyricsLayerCache.get(ctx);
+  if (!layer) {
+    layer = document.createElement('canvas').getContext('2d') ?? undefined;
+    if (!layer) return;
+    scrollLyricsLayerCache.set(ctx, layer);
+  }
+  if (layer.canvas.width !== w) layer.canvas.width = w;
+  if (layer.canvas.height !== h) layer.canvas.height = h;
+  layer.clearRect(0, 0, w, h);
   for (let index = 0; index < lines.length; index += 1) {
     const y = anchorY + centers[index] - scrollOffset;
     const halfHeight = heights[index] / 2;
     if (y + halfHeight < viewportTop || y - halfHeight > viewportBottom) continue;
     const distance = Math.abs(index - scrollIndex);
     const opacity = Math.max(0.2, 1 - Math.min(1, distance * 0.36));
-    drawLyricLine(ctx, w, h, settings, time, lines[index], y, opacity, true);
+    drawLyricLine(layer, w, h, settings, time, lines[index], y, opacity, true);
   }
-  ctx.restore();
+
+  const mask = layer.createLinearGradient(0, viewportTop, 0, viewportBottom);
+  mask.addColorStop(0, 'transparent');
+  mask.addColorStop(0.08, 'rgba(0,0,0,0.22)');
+  mask.addColorStop(0.24, '#000');
+  mask.addColorStop(0.76, '#000');
+  mask.addColorStop(0.92, 'rgba(0,0,0,0.22)');
+  mask.addColorStop(1, 'transparent');
+  layer.save();
+  layer.globalCompositeOperation = 'destination-in';
+  layer.fillStyle = mask;
+  layer.fillRect(0, 0, w, h);
+  layer.restore();
+  ctx.drawImage(layer.canvas, 0, 0);
 }
 
 function drawLyricLine(
@@ -674,6 +717,10 @@ function drawChordGuide(
   ctx.restore();
 }
 
+function titleBaseline(w: number, h: number, topOffset: number) {
+  return Math.min(w, h) * Math.max(10, Math.min(35, topOffset)) / 100;
+}
+
 function drawProjectTitle(
   ctx: CanvasRenderingContext2D,
   w: number,
@@ -711,8 +758,7 @@ function drawProjectTitle(
   // Use the short side instead of frame height. This moves the title safely
   // below the SonCeibe Celtic border in 16:9 while only lowering it slightly
   // in 9:16, keeping both formats visually consistent.
-  const topOffset = Math.max(10, Math.min(35, titleStyle.topOffset));
-  const y = minSide * (topOffset / 100);
+  const y = titleBaseline(w, h, titleStyle.topOffset);
 
   if (titleStyle.shadow) {
     ctx.shadowColor = titleStyle.shadowColor;
@@ -815,11 +861,13 @@ export function renderFrame(
       drawPlacedImage(ctx, image, w, h, settings.background.imageFit ?? 'contain', time, false, 0, photo.placement);
     }
   }
+  const animatedStyle = settings.animateStyleBackground === true;
+  drawStyleAtmosphere(ctx, w, h, settings.visualStyle, time, animatedStyle);
   drawText(ctx, w, h, settings, time);
   drawEffects(ctx, w, h, settings, time);
   drawProjectTitle(ctx, w, h, settings, time);
   drawChordGuide(ctx, w, h, settings, time);
-  drawVisualBranding(ctx, w, h, settings.visualStyle, time, settings.showSonCeibeBranding, videoStyle);
+  drawVisualBranding(ctx, w, h, settings.visualStyle, animatedStyle ? time : 0, settings.showSonCeibeBranding, videoStyle);
   ctx.filter = 'none';
   ctx.globalAlpha = 1;
 }

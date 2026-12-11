@@ -36,6 +36,17 @@ it.each(['bosque-da-triquetra', 'pedra-do-trisquel'] as const)('restores the %s 
   });
 });
 
+it('persists optional prepared-style background animation', () => {
+  const saved = project();
+  const db = storage();
+  saved.settings.visualStyle = 'noite-estrelada';
+  for (const enabled of [true, false]) {
+    saved.settings.animateStyleBackground = enabled;
+    saveProjectStorage(db, 'projects', [saved]);
+    expect(loadProjectStorage(db, 'projects').projects[0]?.settings.animateStyleBackground).toBe(enabled);
+  }
+});
+
 it('rejects malformed nested settings, unsafe resources and nonfinite times', () => {
   const saved = project();
   for (const settings of [null, { title: 'Bad', lyrics: {} }, { title: 'Bad', effects: { particlesCount: 1e9 } }, { title: 'Bad', audioUrl: 'javascript:alert(1)' }, { title: 'Bad', audioDuration: NaN }]) {

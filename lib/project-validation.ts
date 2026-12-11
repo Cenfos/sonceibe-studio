@@ -61,7 +61,7 @@ const settingsSchema = z.object({
     selectionConfirmed: z.boolean().optional(), lyricsMode: z.enum(['project', 'custom']).optional(), lyrics: lyrics.optional(), lyricsText: text.optional(),
   }),
   visualStyle: z.enum(['default', 'sonceibe', 'rock-galego', 'folk-atlantico', 'ska-ceibe', 'galicia-gaita', 'taberna-galega', 'noite-estrelada', 'papel-e-tinta', 'rustico-ramas', 'bosque-da-triquetra', 'pedra-do-trisquel', 'aurea', 'atlantico', 'escena', 'karaoke-pop', 'minimal', 'neon', 'cinema']),
-  showTitle: z.boolean(), showSonCeibeBranding: z.boolean(), createdAt: z.number().finite().nonnegative(), updatedAt: z.number().finite().nonnegative(),
+  showTitle: z.boolean(), showSonCeibeBranding: z.boolean(), animateStyleBackground: z.boolean(), createdAt: z.number().finite().nonnegative(), updatedAt: z.number().finite().nonnegative(),
 }).partial().required({ title: true }).transform((value): ProjectSettings => ({
   ...defaults, ...value,
   background: { ...defaults.background, ...value.background },

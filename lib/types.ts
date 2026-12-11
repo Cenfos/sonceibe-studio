@@ -212,6 +212,7 @@ export interface ProjectSettings {
   exportConfig: ExportConfig;
   visualStyle?: VisualStyleId;
   showSonCeibeBranding?: boolean;
+  animateStyleBackground?: boolean;
   createdAt: number;
   updatedAt: number;
 }
