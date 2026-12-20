@@ -28,10 +28,20 @@ async function createProject(page: Page, title: string) {
 
 test('all six browser projects are visible after creating the sixth', async ({ page }) => {
   await seedRecents(page, [], 5);
-  await createProject(page, 'Sexto proyecto');
+  const recent = page.getByRole('tabpanel', { name: 'En Studio' });
+  const createAnother = recent.getByRole('button', { name: 'Crear otro proyecto', exact: true });
+  const existing = recent.getByRole('button', { name: /^Abrir Proyecto \d$/ });
+  await expect(existing).toHaveCount(5);
+  await expect(createAnother).toBeVisible();
+  const image = existing.first().locator('img');
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await createAnother.click();
+  await page.getByLabel('Título de la canción (opcional)').fill('Sexto proyecto');
+  await page.getByRole('button', { name: 'Crear proyecto', exact: true }).click();
   await expect(page.locator('.studio-project-title')).toHaveText('Sexto proyecto');
   await page.reload();
-  await expect(page.getByRole('tabpanel', { name: 'En Studio' }).getByRole('heading', { level: 3 })).toHaveCount(6);
+  await expect(recent.getByRole('heading', { level: 3 })).toHaveCount(6);
+  await expect(createAnother).toHaveCount(0);
 });
 
 test('the seventh project can be cancelled and never silently evicts unsaved work', async ({ page }) => {

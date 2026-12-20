@@ -5,6 +5,8 @@ import { createDefaultProjectSettings, type Project } from '../../lib/types';
 
 const cover = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="2" height="2"%3E%3Cpath fill="red" d="M0 0h2v2H0z"/%3E%3C/svg%3E';
 const background = cover.replace('red', 'blue');
+const firstPhoto = { id: 'primera', url: background, start: 5, end: 10 };
+const laterPhoto = { id: 'segunda', url: cover, start: 15, end: 20 };
 
 function libraryProject(index: number): Project {
   const settings = createDefaultProjectSettings();
@@ -12,6 +14,10 @@ function libraryProject(index: number): Project {
   settings.updatedAt += index;
   if (index <= 2) settings.background = { ...settings.background, type: 'image', imageUrl: background };
   if (index === 1) settings.reel = { start: 0, end: 15, coverUrl: cover, showLyrics: true, showTitle: true };
+  if (index === 4) settings.background.photoClips = [laterPhoto, firstPhoto];
+  if (index === 5) settings.background = { ...settings.background, type: 'images', imageMode: 'manual', imageClips: [laterPhoto, firstPhoto] };
+  if (index === 6) settings.background = { ...settings.background, type: 'images', images: ['data:image/png;base64,YnJva2Vu', background] };
+  if (index === 7) settings.background = { ...settings.background, type: 'images', images: [background, cover] };
   return { id: `library-${index}`, settings };
 }
 
@@ -36,6 +42,11 @@ test('lists all projects in a selected folder and uses their saved covers', asyn
   await expect.poll(() => reelImage.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   await expect(library.getByRole('button', { name: 'Abrir Canción 2', exact: true }).locator('img')).toHaveAttribute('src', background);
   await expect(library.getByRole('button', { name: 'Abrir Canción 3', exact: true }).locator('img')).toHaveCount(0);
+  for (const index of [4, 5, 6, 7]) {
+    const image = library.getByRole('button', { name: `Abrir Canción ${index}`, exact: true }).locator('img');
+    await expect(image).toHaveAttribute('src', background);
+    await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  }
   await library.getByRole('button', { name: 'Abrir Canción 1', exact: true }).click();
   await expect(page.locator('.studio-project-title')).toHaveText('Canción 1');
   await page.getByRole('button', { name: 'Volver al inicio de SonCeibe Studio', exact: true }).click();

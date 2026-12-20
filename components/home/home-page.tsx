@@ -208,6 +208,12 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
                     </DropdownMenu>
                   </ProjectCard>
                 ))}
+                {projects.length === MAX_RECENT_PROJECTS - 1 && (
+                  <button type="button" onClick={handleCreateProject} className="hidden min-h-44 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-border bg-card/30 p-5 text-sm font-medium text-muted-foreground transition-colors hover:border-primary/60 hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:flex">
+                    <Plus className="h-6 w-6" aria-hidden="true" />
+                    Crear otro proyecto
+                  </button>
+                )}
               </div>
             </TabsContent>
             <TabsContent value="device" className="mt-4">

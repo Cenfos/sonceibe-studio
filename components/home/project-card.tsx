@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import Image from 'next/image';
 import { Clock, Film } from 'lucide-react';
 import { Card } from '@/components/ui/card';
@@ -7,6 +7,17 @@ import type { Project } from '@/lib/types';
 
 export function projectCardDetails({ settings }: Project) {
   const { background, title, artist, audioDuration, audioName, lyrics, updatedAt, reel } = settings;
+  const montagePhotos = [...(background.photoClips ?? []), ...background.imageClips]
+    .sort((a, b) => a.start - b.start)
+    .map(clip => clip.url);
+  const covers = Array.from(new Set([
+    reel?.coverUrl,
+    background.type === 'image' ? background.imageUrl : undefined,
+    ...(background.type === 'images' && background.imageMode === 'auto' ? background.images : []),
+    ...montagePhotos,
+    ...background.images,
+    background.imageUrl,
+  ].filter((url): url is string => Boolean(url))));
   return {
     title,
     artist: artist.trim(),
@@ -14,7 +25,7 @@ export function projectCardDetails({ settings }: Project) {
     lyricCount: lyrics.length,
     updatedAt,
     type: background.type === 'video' ? 'Vídeo' : audioName ? 'Audio' : 'Proyecto',
-    cover: reel?.coverUrl || (background.type === 'image' ? background.imageUrl : ''),
+    covers,
     backdrop: background.type === 'color'
       ? background.color
       : `linear-gradient(135deg, ${background.gradientFrom}, ${background.gradientTo})`,
@@ -32,12 +43,14 @@ export function ProjectCard({ details, source, onOpen, disabled, children }: {
   disabled?: boolean;
   children?: ReactNode;
 }) {
-  const { title, artist, type, duration, lyricCount, updatedAt, cover, backdrop } = details;
+  const { title, artist, type, duration, lyricCount, updatedAt, covers, backdrop } = details;
+  const [unavailableCovers, setUnavailableCovers] = useState<Set<string>>(() => new Set());
+  const cover = covers.find(url => !unavailableCovers.has(url));
   return (
     <Card className="relative overflow-hidden border-border bg-card transition-colors hover:border-primary/60 focus-within:border-primary">
       <button type="button" aria-label={`Abrir ${title}`} onClick={onOpen} disabled={disabled} className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary disabled:cursor-wait">
         <span className="relative block aspect-video overflow-hidden bg-muted" style={{ background: backdrop }}>
-          {cover && <Image key={cover} src={cover} alt="" fill unoptimized className="object-cover" referrerPolicy="no-referrer" onError={event => { event.currentTarget.hidden = true; }} />}
+          {cover && <Image key={cover} src={cover} alt="" fill unoptimized className="object-cover" referrerPolicy="no-referrer" onError={() => setUnavailableCovers(previous => new Set(previous).add(cover))} />}
           <span className="absolute inset-0 bg-gradient-to-t from-black/70 to-transparent" />
           <span className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white/90">
             <span className="rounded bg-black/50 px-2 py-1">{type}</span>
