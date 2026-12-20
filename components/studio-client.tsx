@@ -11,9 +11,17 @@ import type { DeviceProject } from '@/components/home/device-project-library';
 function StudioSession() {
   const [projectTab, setProjectTab] = useState('studio');
   const [selectedProjects, setSelectedProjects] = useState<DeviceProject[]>([]);
+  const [selectedVideoFolder, setSelectedVideoFolder] = useState<File[] | null>(null);
   return (
     <AudioEngineProvider>
-      <AppShell projectTab={projectTab} setProjectTab={setProjectTab} selectedProjects={selectedProjects} setSelectedProjects={setSelectedProjects} />
+      <AppShell
+        projectTab={projectTab}
+        setProjectTab={setProjectTab}
+        selectedProjects={selectedProjects}
+        setSelectedProjects={setSelectedProjects}
+        selectedVideoFolder={selectedVideoFolder}
+        setSelectedVideoFolder={setSelectedVideoFolder}
+      />
     </AudioEngineProvider>
   );
 }

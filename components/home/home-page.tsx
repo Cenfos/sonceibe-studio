@@ -34,9 +34,11 @@ export interface HomePageProps {
   setProjectTab: (tab: string) => void;
   selectedProjects: DeviceProject[];
   setSelectedProjects: React.Dispatch<React.SetStateAction<DeviceProject[]>>;
+  selectedVideoFolder: File[] | null;
+  setSelectedVideoFolder: (files: File[] | null) => void;
 }
 
-export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelectedProjects }: HomePageProps) {
+export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelectedProjects, selectedVideoFolder, setSelectedVideoFolder }: HomePageProps) {
   const userId = useStudioUserId();
   const [pickerReady, setPickerReady] = useState(false);
   useEffect(() => {
@@ -211,7 +213,7 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
             <TabsContent value="device" className="mt-4">
               <DeviceProjectLibrary selectedProjects={selectedProjects} setSelectedProjects={setSelectedProjects} />
             </TabsContent>
-            <TabsContent value="videos" className="mt-4"><VideoLibrary /></TabsContent>
+            <TabsContent value="videos" className="mt-4"><VideoLibrary selectedFolder={selectedVideoFolder} setSelectedFolder={setSelectedVideoFolder} /></TabsContent>
           </Tabs>
 
           {confirmId && (
@@ -242,7 +244,6 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
         </section>
 
         <footer className="space-y-4 border-t border-border pt-5">
-          <a className="inline-flex items-center gap-2 text-sm text-primary hover:underline" href="https://son-ceibe-letras.vercel.app/" target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden="true" />Editor de letras en línea</a>
           <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><HardDrive className="mt-0.5 h-4 w-4 shrink-0" /><span>Guarda una copia .scs para llevar el proyecto completo a otro ordenador, un móvil o una unidad externa.</span></p>
         </footer>
       </main>
