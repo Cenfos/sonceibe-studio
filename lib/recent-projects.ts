@@ -2,7 +2,7 @@ import type { Project } from './types';
 import { parseProjectList } from './project-validation';
 import { loadProjectStorage } from './project-storage';
 
-export const MAX_RECENT_PROJECTS = 5;
+export const MAX_RECENT_PROJECTS = 6;
 export interface ExternalCopy { updatedAt: number; savedAt: number }
 export type ExternalCopies = Record<string, ExternalCopy>;
 export interface RecentLibrary {
@@ -77,7 +77,7 @@ export async function loadRecentProjects(key: string, legacy?: Pick<Storage, 'ge
     const source = legacy.getItem(key) === null && migrateLegacy && legacy.getItem('sonceibe-projects-v1') !== null ? 'sonceibe-projects-v1' : key;
     const loaded = loadProjectStorage(legacy as Storage, source);
     if (loaded.recovery) return { ...loaded, copies: {} };
-    // Keep every old project during migration. The five-project rule never silently truncates old work.
+    // Keep every old project during migration, even when the library exceeds the current limit.
     await saveRecentProjects(key, loaded.projects);
     legacy.removeItem(source); legacy.removeItem(`${source}:backup`);
     return { ...loaded, copies: {} };

@@ -27,6 +27,8 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { getExportPreflight, hasBlockingExportIssue } from '@/lib/export-preflight';
+import { saveStudioVideoExport } from '@/lib/local-media-storage';
+import { useStudioUserId } from '@/lib/studio-user-context';
 
 type ExportType = 'video' | 'txt' | 'lrc';
 
@@ -69,6 +71,7 @@ export function ExportDialog() {
     markSaved,
   } = useStore();
   const audio = useAudioEngineContext();
+  const userId = useStudioUserId();
 
   const [exportType, setExportType] = useState<ExportType>('video');
   const [scope, setScope] = useState<'full' | 'reel'>('full');
@@ -164,6 +167,10 @@ export function ExportDialog() {
 
       const filename = `${safeFilename(title)}${scope === 'reel' ? '-reel' : ''}${profile.filenameSuffix}.mp4`;
       downloadBlob(filename, result.blob);
+      await saveStudioVideoExport(userId, currentProject.id, filename, result.blob, scope).catch(() => {
+        toast.warning('El MP4 se descargó. No se pudo guardar una copia en Vídeos guardados.');
+      });
+      if (controller.signal.aborted) return;
       markSaved();
       setDoneText(
         `${filename} · ${result.width}×${result.height} · ${formatMb(result.blob.size)}`

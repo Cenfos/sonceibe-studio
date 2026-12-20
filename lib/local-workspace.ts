@@ -1,6 +1,7 @@
 'use client';
 
 import { getSourceVideo } from './local-media-storage';
+import { validateProject } from './project-validation';
 import type { Project } from './types';
 
 const DB_NAME = 'sonceibe-studio-workspace-v1';
@@ -181,14 +182,6 @@ async function writeFile(handle: FileHandleLike, data: Blob | string): Promise<v
   await writable.close();
 }
 
-function isValidProject(value: unknown): value is Project {
-  if (!value || typeof value !== 'object') return false;
-  const project = value as Partial<Project>;
-  return typeof project.id === 'string'
-    && Boolean(project.settings)
-    && typeof project.settings?.title === 'string';
-}
-
 export function isWorkspaceFolderSupported(): boolean {
   return typeof window !== 'undefined' && typeof (window as PickerWindow).showDirectoryPicker === 'function';
 }
@@ -197,7 +190,7 @@ export async function chooseWorkspaceFolder(userId: string): Promise<WorkspaceIn
   const picker = (window as PickerWindow).showDirectoryPicker;
   if (!picker) throw new Error('Este navegador no permite seleccionar una carpeta de trabajo. Usa Chrome o Edge actualizado.');
 
-  const handle = await picker({ mode: 'readwrite' });
+  const handle = await picker.call(window, { mode: 'readwrite' });
   await saveHandle(userId, handle);
   await getUserRoot(handle, userId, true);
   return {
@@ -269,34 +262,57 @@ export async function saveProjectsToWorkspace(userId: string, projects: Project[
   return saved;
 }
 
-export async function loadProjectsFromWorkspace(userId: string): Promise<Project[]> {
+async function readWorkspaceProject(entry: DirectoryHandleLike): Promise<Project> {
+  const file = await (await entry.getFileHandle('project.json')).getFile();
+  const parsed = JSON.parse(await file.text());
+  return validateProject(parsed?.project ?? parsed);
+}
+
+async function readWorkspaceProjectWithVideo(entry: DirectoryHandleLike, project: Project): Promise<Project> {
+  const bg = project.settings.background;
+  if (!bg.videoUrl) return project;
+  const video = await (await entry.getFileHandle('source-video.bin')).getFile();
+  bg.videoUrl = await new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = reject;
+    reader.readAsDataURL(new Blob([video], { type: 'video/mp4' }));
+  });
+  return project;
+}
+
+export async function* listWorkspaceProjects(userId: string) {
   const handle = await usableHandle(userId, false);
-  if (!handle) return [];
-
+  if (!handle) return;
+  let projectsDir: DirectoryHandleLike;
   try {
-    const projectsDir = await getProjectsDirectory(handle, userId, false);
-    if (!projectsDir.values) return [];
+    projectsDir = await getProjectsDirectory(handle, userId, false);
+  } catch (error) {
+    if (error instanceof DOMException && error.name === 'NotFoundError') return;
+    throw error;
+  }
+  if (!projectsDir.values) return;
+  for await (const entry of projectsDir.values()) {
+    if (entry.kind !== 'directory') continue;
+    try {
+      const project = await readWorkspaceProject(entry);
+      yield {
+        project,
+        open: async () => readWorkspaceProjectWithVideo(entry, await readWorkspaceProject(entry)),
+        readAudio: (name: string) => readWorkspaceAudio(entry, name),
+      };
+    } catch {
+      // Continue listing valid projects when one folder is incomplete.
+    }
+  }
+}
 
+export async function loadProjectsFromWorkspace(userId: string): Promise<Project[]> {
+  try {
     const recovered: Project[] = [];
-    for await (const entry of projectsDir.values()) {
-      if (entry.kind !== 'directory') continue;
-      try {
-        const projectFileHandle = await entry.getFileHandle('project.json', { create: false });
-        const file = await projectFileHandle.getFile();
-        const parsed = JSON.parse(await file.text()) as { project?: unknown } | Project;
-        const candidate = 'project' in parsed ? parsed.project : parsed;
-        if (isValidProject(candidate)) {
-          const bg = candidate.settings.background;
-          if (bg.videoUrl) {
-            const video = await (await entry.getFileHandle('source-video.bin', { create: false })).getFile();
-            const typed = new Blob([video], { type: 'video/mp4' });
-            bg.videoUrl = await new Promise<string>((resolve, reject) => { const reader = new FileReader(); reader.onload = () => resolve(String(reader.result)); reader.onerror = reject; reader.readAsDataURL(typed); });
-          }
-          recovered.push(candidate);
-        }
-      } catch {
-        // Ignore damaged or incomplete project folders and continue with the rest.
-      }
+    for await (const entry of listWorkspaceProjects(userId)) {
+      try { recovered.push(await entry.open()); }
+      catch { /* Continue recovering projects whose media is available. */ }
     }
     return recovered;
   } catch {
@@ -319,19 +335,22 @@ export async function saveProjectAudioToWorkspace(
   return true;
 }
 
-export async function getProjectAudioFromWorkspace(
-  userId: string,
-  projectId: string,
-  audioName: string
-): Promise<File | null> {
-  const handle = await usableHandle(userId, false);
-  if (!handle || !audioName) return null;
-
+async function readWorkspaceAudio(projectDir: DirectoryHandleLike, audioName: string): Promise<File | null> {
+  if (!audioName) return null;
   try {
-    const projectDir = await getProjectDirectory(handle, userId, projectId, false);
     const audioDir = await projectDir.getDirectoryHandle('audio', { create: false });
     const fileHandle = await audioDir.getFileHandle(safeFileName(audioName), { create: false });
     return await fileHandle.getFile();
+  } catch {
+    return null;
+  }
+}
+
+export async function getProjectAudioFromWorkspace(userId: string, projectId: string, audioName: string): Promise<File | null> {
+  const handle = await usableHandle(userId, false);
+  if (!handle || !audioName) return null;
+  try {
+    return await readWorkspaceAudio(await getProjectDirectory(handle, userId, projectId, false), audioName);
   } catch {
     return null;
   }

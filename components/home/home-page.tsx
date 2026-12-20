@@ -6,7 +6,7 @@ import { openProjectFilePicker } from '@/lib/project/open-project-file';
 import { AccountMenu } from '@/components/account-menu';
 import { studioPath, SONCEIBE_HOME } from '@/lib/studio-paths';
 
-import { Download, ExternalLink, Plus, Clock, MoreVertical, Trash2, Film, HardDrive, FolderOpen, Copy } from 'lucide-react';
+import { Download, ExternalLink, Plus, MoreVertical, Trash2, HardDrive, FolderOpen, Copy, Monitor, Film, FileText, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
 import { SONCEIBE_LOGO_DATA_URL } from '@/lib/sonceibe-logo-data';
 import { useStore } from '@/lib/store';
@@ -14,7 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Card } from '@/components/ui/card';
-import { formatRelative, formatTime } from '@/lib/format';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useState, useEffect, useRef } from 'react';
 import {
   DropdownMenu,
@@ -25,9 +25,18 @@ import {
 import { readPortableProjectFile } from '@/lib/project/download-current-project';
 import { toast } from 'sonner';
 import { MAX_RECENT_PROJECTS, hasExternalCopy } from '@/lib/recent-projects';
-import { WorkspaceControl } from './workspace-control';
+import { DeviceProjectLibrary, type DeviceProject } from './device-project-library';
+import { ProjectCard, projectCardDetails, projectGrid } from './project-card';
+import { VideoLibrary } from './video-library';
 
-export function HomePage() {
+export interface HomePageProps {
+  projectTab: string;
+  setProjectTab: (tab: string) => void;
+  selectedProjects: DeviceProject[];
+  setSelectedProjects: React.Dispatch<React.SetStateAction<DeviceProject[]>>;
+}
+
+export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelectedProjects }: HomePageProps) {
   const userId = useStudioUserId();
   const [pickerReady, setPickerReady] = useState(false);
   useEffect(() => {
@@ -48,10 +57,7 @@ export function HomePage() {
     finally { duplicateBusy.current = false; setDuplicating(false); }
   };
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [mounted, setMounted] = useState(false);
   const importInputRef = useRef<HTMLInputElement>(null);
-  useEffect(() => setMounted(true), []);
-
 
   const handleCreateProject = () => {
     setProjectTitle('');
@@ -120,6 +126,10 @@ export function HomePage() {
             <div><h1 className="text-xl font-bold tracking-tight sm:text-2xl">SonCeibe Studio</h1><p className="text-xs text-muted-foreground">Tu espacio para crear vídeos musicales</p></div>
           </div>
           <nav aria-label="Enlaces de Studio" className="flex flex-wrap items-center gap-1 sm:gap-2">
+            <Button variant="ghost" size="sm" className="gap-2" onClick={() => {
+              if (!navigator.onLine) { toast.info('Conéctate a internet para actualizar Studio.'); return; }
+              window.location.reload();
+            }}><RefreshCw className="h-4 w-4" />Actualizar Studio</Button>
             <Button variant="outline" size="sm" className="gap-2" asChild><a href={studioPath('/download/windows')}><Download className="h-4 w-4" />Windows</a></Button>
             <Button variant="ghost" size="sm" className="gap-2" asChild><a href={SONCEIBE_HOME}><ExternalLink className="h-4 w-4" />SonCeibe.es</a></Button>
             <AccountMenu />
@@ -134,97 +144,75 @@ export function HomePage() {
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
             <Button size="lg" onClick={handleCreateProject} className="gap-2"><Plus className="h-5 w-5" />Nuevo Proyecto</Button>
-            <Button size="lg" variant="outline" className="gap-2" asChild>
-              <a href="https://son-ceibe-letras.vercel.app/" target="_blank" rel="noopener noreferrer">
-                <ExternalLink className="h-5 w-5" aria-hidden="true" />Crear letras
-              </a>
-            </Button>
             <Button size="lg" variant="outline" className="gap-2" disabled={!pickerReady} onClick={openFromDevice}><FolderOpen className="h-5 w-5" />Abrir proyecto .scs</Button>
+            <Button size="lg" variant="outline" className="gap-2" asChild><a href={studioPath('/crear-letras.html')} onClick={() => {
+              try { sessionStorage.setItem('sonceibe-lyrics-account', userId); } catch { /* Saving to a file is still available. */ }
+            }}><FileText className="h-5 w-5" />Crear letras</a></Button>
             <input ref={importInputRef} type="file" aria-label="Archivo de proyecto .scs" accept=".scs,application/json" className="hidden" onChange={handleProjectImport} />
           </div>
         </section>
         <section>
           <div className="flex items-start justify-between gap-3 mb-5">
-            <div>
-              <h2 className="text-xl font-semibold">Tus proyectos</h2>
-              <p className="text-sm text-muted-foreground">
-                {mounted ? `${projects.length} de ${MAX_RECENT_PROJECTS} recientes en este navegador · tus archivos .scs se conservan aparte` : 'Cargando...'}
-              </p>
-            </div>
+            <h2 className="text-xl font-semibold">Tus proyectos</h2>
             <Button variant="ghost" size="sm" onClick={handleCreateProject} className="gap-1">
               <Plus className="h-4 w-4" />
               Nuevo
             </Button>
           </div>
 
-          {projects.length > MAX_RECENT_PROJECTS && <div role="status" className="mb-4 rounded-lg border p-3 text-sm space-y-2"><p>Se han recuperado {projects.length} proyectos anteriores. Ninguno se ha eliminado. Guarda o descarta los más antiguos para conservar cinco recientes.</p><Button variant="outline" onClick={() => void trimRecentProjects()}>Revisar proyectos antiguos</Button></div>}
-          {mounted ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {projects.length === 0 && <div className="col-span-full rounded-xl border border-dashed border-border bg-card/30 px-5 py-10 text-center"><FolderOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-medium">Tu próximo vídeo empieza aquí</h3><p className="mt-2 text-sm text-muted-foreground">Crea un proyecto nuevo o abre un archivo .scs para continuar trabajando.</p></div>}
-              {projects.map((p) => (
-                <Card key={p.id} className="group relative overflow-hidden border-border bg-card transition-colors hover:border-primary/60 focus-within:border-primary">
-                  <button type="button" aria-label={`Abrir ${p.settings.title}`} onClick={() => openProject(p.id)} className="block w-full rounded-lg text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary">
-                    <span className="relative block aspect-video overflow-hidden" style={{ background: `linear-gradient(135deg, ${p.settings.background.gradientFrom}, ${p.settings.background.gradientTo})` }}>
-                      <span className="absolute inset-0 bg-gradient-to-t from-black/65 to-transparent" />
-                      <span className="absolute inset-0 flex items-center justify-center px-6 text-center text-lg font-semibold text-white drop-shadow-lg">{p.settings.title}</span>
-                      <span className="absolute bottom-3 left-3 right-3 flex items-center justify-between text-xs text-white/90">
-                        <span className="rounded bg-black/40 px-2 py-1">{p.settings.background.type === 'video' ? 'Vídeo' : p.settings.audioName ? 'Audio' : 'Proyecto'}</span>
-                        {p.settings.audioDuration > 0 && <span className="flex items-center gap-1"><Clock className="h-3 w-3" />{formatTime(p.settings.audioDuration)}</span>}
-                      </span>
-                    </span>
-                    <span className="block p-4">
-                      <span role="heading" aria-level={3} className="block truncate font-medium">{p.settings.title}</span>
-                      {!!p.settings.artist.trim() && !/^artista desconocido$/i.test(p.settings.artist.trim()) && <span className="mt-1 block truncate text-sm text-muted-foreground">{p.settings.artist.trim()}</span>}
-                      <span className="mt-2 block text-xs text-muted-foreground">{formatRelative(p.settings.updatedAt)} · {p.settings.lyrics.length} líneas</span>
-                      <span className="mt-2 block text-xs text-muted-foreground">{hasExternalCopy(p, externalCopies) ? 'Copia guardada en tu equipo' : 'Sólo en este navegador · guarda una copia .scs'}</span>
-                      <span className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-primary"><Film className="h-3.5 w-3.5" />Continuar en el editor</span>
-                    </span>
-                  </button>
-
-                  <div className="absolute top-2 right-2">
+          <Tabs value={projectTab} onValueChange={setProjectTab}>
+            <TabsList aria-label="Biblioteca de Studio" className="grid h-auto w-full max-w-xl grid-cols-3">
+              <TabsTrigger value="studio" className="gap-1.5 py-2"><Monitor className="h-4 w-4" />En Studio</TabsTrigger>
+              <TabsTrigger value="device" className="min-w-0 gap-1.5 whitespace-normal px-2 py-2"><HardDrive className="h-4 w-4 shrink-0" />En este dispositivo</TabsTrigger>
+              <TabsTrigger value="videos" className="min-w-0 gap-1.5 whitespace-normal px-2 py-2"><Film className="h-4 w-4 shrink-0" />Vídeos guardados</TabsTrigger>
+            </TabsList>
+            <TabsContent value="studio" className="mt-4 space-y-4">
+              <p className="text-sm text-muted-foreground">{projects.length} {projects.length === 1 ? 'proyecto reciente' : 'proyectos recientes'} en este navegador</p>
+              {projects.length > MAX_RECENT_PROJECTS && <div role="status" className="space-y-2 rounded-lg border p-3 text-sm"><p>Se han recuperado {projects.length} proyectos. Guarda o descarta los más antiguos para conservar {MAX_RECENT_PROJECTS} recientes.</p><Button variant="outline" onClick={() => void trimRecentProjects()}>Revisar proyectos antiguos</Button></div>}
+              <div className={projectGrid}>
+                {projects.length === 0 && <div className="col-span-full rounded-xl border border-dashed border-border bg-card/30 px-5 py-10 text-center"><FolderOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-medium">Tu próximo vídeo empieza aquí</h3><p className="mt-2 text-sm text-muted-foreground">Crea un proyecto nuevo o abre un archivo .scs para continuar trabajando.</p></div>}
+                {projects.map(project => (
+                  <ProjectCard
+                    key={project.id}
+                    details={projectCardDetails(project)}
+                    onOpen={() => openProject(project.id)}
+                    source={hasExternalCopy(project, externalCopies) ? 'Copia guardada en tu equipo' : 'Sólo en este navegador · guarda una copia .scs'}
+                  >
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <Button
                           variant="secondary"
                           size="icon"
                           className="h-8 w-8 bg-black/50 border-0 hover:bg-black/70"
-                          aria-label={`Opciones de ${p.settings.title}`}
+                          aria-label={`Opciones de ${project.settings.title}`}
                           onClick={(e) => e.stopPropagation()}
                         >
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
-                        <DropdownMenuItem className="gap-2" onSelect={() => void saveProjectFile(p.id)}><FolderOpen className="h-4 w-4" />Guardar proyecto .scs</DropdownMenuItem>
-                        <DropdownMenuItem className="gap-2" disabled={duplicating} onSelect={() => void handleDuplicate(p.id)}>
+                        <DropdownMenuItem className="gap-2" onSelect={() => void saveProjectFile(project.id)}><FolderOpen className="h-4 w-4" />Guardar proyecto .scs</DropdownMenuItem>
+                        <DropdownMenuItem className="gap-2" disabled={duplicating} onSelect={() => void handleDuplicate(project.id)}>
                           <Copy className="h-4 w-4" />Duplicar proyecto
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="text-destructive gap-2"
-                          onClick={() => setConfirmId(p.id)}
+                          onClick={() => setConfirmId(project.id)}
                         >
                           <Trash2 className="h-4 w-4" />
                           Eliminar
                         </DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
-                  </div>
-                </Card>
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {[1, 2, 3].map((i) => (
-                <Card key={i} className="border-border bg-card/50">
-                  <div className="aspect-video bg-muted animate-pulse rounded-t-lg" />
-                  <div className="p-4 space-y-2">
-                    <div className="h-4 w-3/4 bg-muted animate-pulse rounded" />
-                    <div className="h-3 w-1/2 bg-muted animate-pulse rounded" />
-                  </div>
-                </Card>
-              ))}
-            </div>
-          )}
+                  </ProjectCard>
+                ))}
+              </div>
+            </TabsContent>
+            <TabsContent value="device" className="mt-4">
+              <DeviceProjectLibrary selectedProjects={selectedProjects} setSelectedProjects={setSelectedProjects} />
+            </TabsContent>
+            <TabsContent value="videos" className="mt-4"><VideoLibrary /></TabsContent>
+          </Tabs>
 
           {confirmId && (
             <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
@@ -254,8 +242,8 @@ export function HomePage() {
         </section>
 
         <footer className="space-y-4 border-t border-border pt-5">
-          <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><HardDrive className="mt-0.5 h-4 w-4 shrink-0" /><span>Guarda una copia .scs en tu equipo para conservar el proyecto completo y abrirlo en otro dispositivo. Studio mantiene hasta cinco proyectos recientes en este navegador como recuperación.</span></p>
-          <WorkspaceControl />
+          <a className="inline-flex items-center gap-2 text-sm text-primary hover:underline" href="https://son-ceibe-letras.vercel.app/" target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4" aria-hidden="true" />Editor de letras en línea</a>
+          <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground"><HardDrive className="mt-0.5 h-4 w-4 shrink-0" /><span>Guarda una copia .scs para llevar el proyecto completo a otro ordenador, un móvil o una unidad externa.</span></p>
         </footer>
       </main>
     </div>

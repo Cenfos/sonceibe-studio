@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseReelFragment, downloadDesktopReel, inspectReelDownload, openReelExport, reelGuide } from '../reel-ui';
 
 test('a short video can use the middle or end of a longer song in both sound modes', async ({ page }) => {
   await page.goto('/'); await page.evaluate(() => window.studioTest.seedVideo()); await page.goto('/?ui');
@@ -99,21 +100,16 @@ for (const style of [false, true]) {
       await page.getByRole('button', { name: /Rústico · Ramas/ }).click();
       await page.screenshot({ path: 'test-results/video-style-border-only.png' });
     }
-    await page.getByRole('button', { name: 'Reel', exact: true }).click();
-    const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Inicio (segundos)').fill('0.3');
-    await dialog.getByLabel('Fin (segundos)').fill('1.8');
-    await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-    await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 25000 });
+    await chooseReelFragment(page, 0.3, 1.8);
+    const dialog = await openReelExport(page);
+    await expect(dialog.getByRole('button', { name: 'Reel seleccionado', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    await expect(dialog.getByRole('status').filter({ hasText: 'Vas a crear un Reel' })).toContainText('0.3–1.8 s');
+    const download = await downloadDesktopReel(dialog);
     await expect(dialog.getByRole('alert')).toHaveCount(0);
-    const video = dialog.locator('video');
-    await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.duration)).toBeGreaterThan(1.3);
-    expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeLessThan(2.2);
-    expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight])).toEqual([1080, 1920]);
-    const download = page.waitForEvent('download');
-    await dialog.getByRole('link', { name: 'Descargar Reel', exact: true }).click();
-    expect((await download).suggestedFilename()).toMatch(/reel.*\.mp4$/);
+    const metadata = await inspectReelDownload(page, download);
+    expect(metadata.duration).toBeGreaterThan(1.3);
+    expect(metadata.duration).toBeLessThan(2.2);
+    expect([metadata.width, metadata.height]).toEqual([1080, 1920]);
   });
 }
 
@@ -141,16 +137,11 @@ test('video Reel exports and downloads without media-element captureStream or an
   await page.goto('/'); await page.evaluate(() => window.studioTest.seedVideo()); await page.goto('/?ui');
   await page.getByRole('heading', { name: 'Vídeo del móvil', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Reel', exact: true }).click(); const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('0.3'); await dialog.getByLabel('Fin (segundos)').fill('1.8');
-  await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-  await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 25000 });
+  await chooseReelFragment(page, 0.3, 1.8);
+  const dialog = await openReelExport(page);
+  const download = await downloadDesktopReel(dialog);
   await expect(dialog.getByRole('alert')).toHaveCount(0);
-  const soundUrl = await dialog.locator('video').getAttribute('src');
-  expect(await page.evaluate(url => window.studioTest.videoSoundRms(url!), soundUrl)).toBeGreaterThan(0.025);
-  const download = page.waitForEvent('download'); await dialog.getByRole('link', { name: 'Descargar Reel', exact: true }).click();
-  expect((await download).suggestedFilename()).toMatch(/reel.*\.mp4$/);
+  expect((await inspectReelDownload(page, download, true)).audioRms).toBeGreaterThan(0.025);
 });
 
 test.describe('phone video Reel regression', () => {
@@ -169,18 +160,25 @@ test.describe('phone video Reel regression', () => {
     expect(saved.background.type).toBe('video'); expect(saved.background.videoUrl).toContain('source-video/');
     expect(saved.background.videoStart).toBe(0.5); expect(saved.background.videoEnd).toBe(2.8);
     expect(saved.background.videoMuted).not.toBe(true); expect(saved.background.overlay).toBe(0);
-    await page.getByRole('button', { name: 'Vídeo', exact: true }).click();
-    await page.getByRole('button', { name: 'Reels', exact: true }).click(); const dialog = page.getByRole('dialog');
-    await dialog.getByLabel('Inicio (segundos)').fill('0.3'); await dialog.getByLabel('Fin (segundos)').fill('1.8');
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
+    await page.getByRole('button', { name: 'Reels', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Reel de Instagram' });
+    await dialog.getByLabel('Inicio (segundos)', { exact: true }).fill('0.3');
+    await dialog.getByLabel('Fin (segundos)', { exact: true }).fill('1.8');
     await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
+    await expect(dialog.getByLabel('Resumen del Reel')).toContainText('0.3–1.8 s');
     await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-    await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 25000 });
+    const downloadLink = dialog.getByRole('link', { name: 'Descargar Reel', exact: true });
+    await expect(downloadLink).toBeVisible({ timeout: 25000 });
     const soundUrl = await dialog.locator('video').getAttribute('src');
     expect(await page.evaluate(url => window.studioTest.videoSoundRms(url!), soundUrl)).toBeGreaterThan(0.025);
-    await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeInViewport();
+    await expect(downloadLink).toBeInViewport();
     await page.screenshot({ path: 'test-results/video-reel-phone-export.png' });
-    const download = page.waitForEvent('download'); await dialog.getByRole('link', { name: 'Descargar Reel', exact: true }).click();
-    expect((await download).suggestedFilename()).toMatch(/reel.*\.mp4$/);
+    const downloadReady = page.waitForEvent('download');
+    await downloadLink.click();
+    const download = await downloadReady;
+    expect(download.suggestedFilename()).toMatch(/reel.*\.mp4$/);
+    expect(await download.failure()).toBeNull();
   });
 });
 
@@ -189,13 +187,11 @@ test('a previously saved empty video Reel recovers after the soundtrack is ready
   await page.getByRole('heading', { name: 'Vídeo del móvil', exact: true }).click();
   const trigger = page.getByRole('button', { name: 'Reel', exact: true });
   await expect(trigger).toBeEnabled(); await trigger.click();
-  const dialog = page.getByRole('dialog');
-  await expect(dialog.getByLabel('Inicio (segundos)')).toHaveValue('0');
-  await expect.poll(() => dialog.getByLabel('Fin (segundos)').inputValue()).not.toBe('0');
-  await dialog.getByLabel('Fin (segundos)').fill('1.5');
-  await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-  await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 25000 });
+  await reelGuide(page).getByRole('button', { name: '2. Fragmento', exact: true }).click();
+  await expect(reelGuide(page).getByRole('slider', { name: 'Inicio del fragmento', exact: true })).toHaveAttribute('aria-valuenow', '0');
+  await expect(reelGuide(page).getByRole('slider', { name: 'Final del fragmento', exact: true })).toHaveAttribute('aria-valuetext', '2.30 segundos');
+  await chooseReelFragment(page, 0, 1.5);
+  await downloadDesktopReel(await openReelExport(page));
 });
 
  test('three new collections preserve the optional logo and allow removing the video', async ({ page }) => {

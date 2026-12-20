@@ -126,7 +126,7 @@ test('desktop preview uses full height with format controls in the inspector and
   expect(landscapePlayer.x).toBeGreaterThanOrEqual(landscape.x + landscape.width);
   await page.screenshot({ path: 'tests/.generated/preview-landscape.png', animations: 'disabled' });
   await inspector.getByRole('button', { name: 'Reel', exact: true }).click();
-  await expect(page.getByRole('dialog')).toContainText('Reel de Instagram');
+  await expect(inspector.getByRole('region', { name: 'Creación guiada de vídeo' })).toContainText('Tu Reel o vídeo corto, paso a paso');
 });
 
 

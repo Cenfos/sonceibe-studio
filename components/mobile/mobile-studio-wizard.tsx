@@ -45,9 +45,10 @@ import { saveProjectAudioToWorkspace } from '@/lib/local-workspace';
 import { LyricsSyncDialog } from '@/components/studio/lyrics/lyrics-sync-dialog';
 import { MobileOrientationGate } from '@/components/studio/mobile-orientation-gate';
 import { MobileExportDialog } from '@/components/mobile/mobile-export-dialog';
-import { SONCEIBE_LOGO_URL, getVisualPreset, visualPresets, settingsWithVisualPreset } from '@/lib/visual-presets';
+import { SONCEIBE_LOGO_URL, getVisualPreset, visualPresets } from '@/lib/visual-presets';
 import { PhotoTransitionControl } from '@/components/studio/properties/animation-tab';
 import { ThemePreviewDecoration } from '@/components/studio/properties/visual-preset-picker';
+import { useVisualPresetSelection } from '@/components/studio/properties/use-visual-preset-selection';
 import { type VisualStyleId } from '@/lib/types';
 import { toast } from 'sonner';
 import { getExportPreflight, hasBlockingExportIssue } from '@/lib/export-preflight';
@@ -114,6 +115,7 @@ export function MobileStudioWizard() {
     saveVersion,
     externalCopies,
   } = useStore();
+  const { selectPreset, confirmation, pendingPreset, cancelPreset } = useVisualPresetSelection();
   const audio = useAudioEngineContext();
   const userId = useStudioUserId();
   const [step, setStep] = useState(0);
@@ -151,6 +153,7 @@ export function MobileStudioWizard() {
 
   useEffect(() => {
     const back = () => {
+      if (pendingPreset) { cancelPreset(); return; }
       if (syncOpen) { setSyncOpen(false); return; }
       if (mobileExportOpen) { setMobileExportOpen(false); return; }
       if (step > 0) setStep(0);
@@ -158,19 +161,13 @@ export function MobileStudioWizard() {
     };
     window.addEventListener('sonceibe:mobile-project-back', back);
     return () => window.removeEventListener('sonceibe:mobile-project-back', back);
-  }, [step, syncOpen, mobileExportOpen]);
+  }, [step, syncOpen, mobileExportOpen, pendingPreset, cancelPreset]);
 
   const requestProjectExit = () => { if (step > 0) setStep(0); else setExitOpen(true); };
   const title = settings?.title || 'Proyecto';
   const progress = useMemo(() => ((step + 1) / steps.length) * 100, [step]);
 
   if (!currentProject || !settings) return null;
-
-  const applyVisualPreset = (styleId: VisualStyleId) => {
-    const preset = getVisualPreset(styleId);
-    if (!preset) return;
-    updateSettings(settingsWithVisualPreset(currentProject!.settings, preset));
-  };
 
   const loadAudio = async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -429,7 +426,7 @@ export function MobileStudioWizard() {
                           key={preset.id}
                           type="button"
                           aria-pressed={active}
-                          onClick={() => applyVisualPreset(preset.id)}
+                          onClick={event => selectPreset(preset, event.currentTarget)}
                           className={`overflow-hidden rounded-xl border text-left transition-all ${active ? 'border-primary ring-1 ring-primary/40' : 'border-border'}`}
                         >
                           <div
@@ -464,6 +461,7 @@ export function MobileStudioWizard() {
                     })}
                   </div>
                 </Card>
+              {confirmation}
             </div>
           )}
 

@@ -146,7 +146,7 @@ export async function saveProjectToDevice(project: Project, loadAudio: () => Pro
   return 'file';
 }
 
-export async function readPortableProjectFile(file: File): Promise<ImportedPortableProject> {
+async function parsePortableProjectFile(file: File) {
   if (file.size > 256 * 1024 * 1024) throw new Error('El proyecto supera el límite de 256 MB. No se ha importado.');
   let payload: DownloadableProjectFile;
   try {
@@ -164,14 +164,23 @@ export async function readPortableProjectFile(file: File): Promise<ImportedPorta
     throw new Error('El audio incrustado no es válido. No se ha importado el proyecto.');
   }
 
+  return { project, audioDataUrl: payload.audioDataUrl };
+}
+
+export async function readPortableProjectMetadata(file: File): Promise<Project> {
+  return (await parsePortableProjectFile(file)).project;
+}
+
+export async function readPortableProjectFile(file: File): Promise<ImportedPortableProject> {
+  const { project, audioDataUrl } = await parsePortableProjectFile(file);
   let audioFile: File | null = null;
-  if (payload.audioDataUrl?.startsWith('data:')) {
+  if (audioDataUrl) {
     try {
-      const response = await fetch(payload.audioDataUrl);
+      const response = await fetch(audioDataUrl);
       const blob = await response.blob();
       audioFile = new File(
         [blob],
-        payload.project.settings.audioName || 'audio.mp3',
+        project.settings.audioName || 'audio.mp3',
         { type: blob.type || 'audio/mpeg', lastModified: Date.now() }
       );
     } catch {

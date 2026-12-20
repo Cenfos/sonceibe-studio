@@ -1,49 +1,57 @@
 import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
-async function seedFive(page: Page, backedUp: number[] = []) {
+async function seedRecents(page: Page, backedUp: number[] = [], count = 6) {
   await page.goto('/');
   await page.evaluate(() => window.studioTest.seed());
-  await page.evaluate(async backedUp => {
+  await page.evaluate(async ({ backedUp, count }) => {
     const key = 'sonceibe-projects-v2:owner';
     const original = JSON.parse(localStorage.getItem(key)!)[0];
     const audio = await window.studioTest.getProjectAudio('owner', 'fixture');
-    const projects = Array.from({ length: 5 }, (_, index) => ({
-      id: `recent-${5 - index}`, settings: { ...structuredClone(original.settings), title: `Proyecto ${5 - index}`, updatedAt: Date.now() + 5 - index },
+    const projects = Array.from({ length: count }, (_, index) => ({
+      id: `recent-${count - index}`, settings: { ...structuredClone(original.settings), title: `Proyecto ${count - index}`, updatedAt: Date.now() + count - index },
     }));
     if (audio) await window.studioTest.saveProjectAudio('owner', 'recent-1', audio);
     const copies = Object.fromEntries(projects.filter(project => backedUp.includes(Number(project.id.split('-')[1]))).map(project => [project.id, { updatedAt: project.settings.updatedAt, savedAt: Date.now() }]));
     await window.studioTest.saveRecentProjects(key, projects, copies);
     localStorage.removeItem(key);
-  }, backedUp);
+  }, { backedUp, count });
   await page.goto('/?ui');
   await expect(page.getByRole('heading', { name: 'Proyecto 1', exact: true })).toBeVisible();
 }
 
-async function createSixth(page: Page) {
+async function createProject(page: Page, title: string) {
   await page.getByRole('button', { name: 'Nuevo Proyecto', exact: true }).click();
-  await page.getByLabel('Título de la canción (opcional)').fill('Sexto proyecto');
+  await page.getByLabel('Título de la canción (opcional)').fill(title);
   await page.getByRole('button', { name: 'Crear proyecto', exact: true }).click();
 }
 
-test('the sixth project can be cancelled and never silently evicts unsaved work', async ({ page }) => {
-  await seedFive(page);
-  await createSixth(page);
+test('all six browser projects are visible after creating the sixth', async ({ page }) => {
+  await seedRecents(page, [], 5);
+  await createProject(page, 'Sexto proyecto');
+  await expect(page.locator('.studio-project-title')).toHaveText('Sexto proyecto');
+  await page.reload();
+  await expect(page.getByRole('tabpanel', { name: 'En Studio' }).getByRole('heading', { level: 3 })).toHaveCount(6);
+});
+
+test('the seventh project can be cancelled and never silently evicts unsaved work', async ({ page }) => {
+  await seedRecents(page);
+  await createProject(page, 'Séptimo proyecto');
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('Proyecto 1');
   await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
   expect((await page.evaluate(() => window.studioTest.savedProjects())).map(project => project.id)).toContain('recent-1');
   await expect(page.getByRole('heading', { name: 'Proyecto 1', exact: true })).toBeVisible();
-  await createSixth(page);
+  await createProject(page, 'Séptimo proyecto');
   await dialog.getByRole('button', { name: 'Descartar cambios y retirar de recientes', exact: true }).click();
-  await expect(page.locator('.studio-project-title')).toHaveText('Sexto proyecto');
-  await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects()).length)).toBe(5);
+  await expect(page.locator('.studio-project-title')).toHaveText('Séptimo proyecto');
+  await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects()).length)).toBe(6);
   expect((await page.evaluate(() => window.studioTest.savedProjects())).some(project => project.id === 'recent-1')).toBe(false);
   await expect.poll(() => page.evaluate(async () => (await window.studioTest.getProjectAudio('owner', 'recent-1')) === null)).toBe(true);
 });
 
 test('a confirmed current copy can leave recent projects and its PC folder is preserved', async ({ page }) => {
-  await seedFive(page, [1]);
+  await seedRecents(page, [1]);
   // Use an actual browser filesystem handle as the connected PC-folder stand-in.
   await page.evaluate(async () => {
     const root = await navigator.storage.getDirectory();
@@ -65,8 +73,8 @@ test('a confirmed current copy can leave recent projects and its PC folder is pr
       request.onerror = () => reject(request.error);
     });
   });
-  await createSixth(page);
-  await expect(page.locator('.studio-project-title')).toHaveText('Sexto proyecto');
+  await createProject(page, 'Séptimo proyecto');
+  await expect(page.locator('.studio-project-title')).toHaveText('Séptimo proyecto');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(() => page.evaluate(async () => (await window.studioTest.getProjectAudio('owner', 'recent-1')) === null)).toBe(true);
   expect(await page.evaluate(async () => {
@@ -80,13 +88,13 @@ test('a confirmed current copy can leave recent projects and its PC folder is pr
 
 test('download confirmation protects the oldest project and the saved file reopens with audio and photos', async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(window, 'showSaveFilePicker', { value: undefined, configurable: true }));
-  await seedFive(page, [2]);
-  await createSixth(page);
+  await seedRecents(page, [2]);
+  await createProject(page, 'Séptimo proyecto');
   let downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar .scs y retirar de recientes', exact: true }).click();
   await downloading;
   await page.getByRole('button', { name: 'Volver sin confirmar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Conservar cinco proyectos recientes', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Límite de 6 proyectos recientes', exact: true })).toBeVisible();
   expect((await page.evaluate(() => window.studioTest.savedProjects())).some(project => project.id === 'recent-1')).toBe(true);
   downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar .scs y retirar de recientes', exact: true }).click();
@@ -97,22 +105,23 @@ test('download confirmation protects the oldest project and the saved file reope
   expect(copy.project.settings.background.photoClips[0].url).toMatch(/^data:image/);
   expect(copy.audioDataUrl).toMatch(/^data:audio/);
   await page.getByRole('button', { name: 'Sí, guardé la copia', exact: true }).click();
-  await expect(page.locator('.studio-project-title')).toHaveText('Sexto proyecto');
+  await expect(page.locator('.studio-project-title')).toHaveText('Séptimo proyecto');
   await page.getByRole('button', { name: 'Volver al inicio de SonCeibe Studio', exact: true }).click();
   await page.locator('input[accept=".scs,application/json"]').setInputFiles({ name: downloaded.suggestedFilename(), mimeType: 'application/json', buffer: bytes });
   await expect(page.locator('.studio-project-title')).toHaveText('Proyecto 1');
   await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeEnabled();
   const projects = await page.evaluate(() => window.studioTest.savedProjects());
-  expect(projects).toHaveLength(5);
+  expect(projects).toHaveLength(6);
   expect(projects[0].settings.background.photoClips?.[0].placement).toEqual({ x: 25, y: 75, scale: 65 });
   expect(await page.evaluate(async id => (await window.studioTest.getProjectAudio('owner', id))!.size, projects[0].id)).toBeGreaterThan(1000);
 });
 
 test('saving to a chosen file marks only that revision and edits require a new copy', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 1000 });
   await page.addInitScript(() => {
     Object.defineProperty(window, 'showSaveFilePicker', { configurable: true, value: async () => ({ createWritable: async () => ({ write: async () => {}, close: async () => {} }) }) });
   });
-  await seedFive(page);
+  await seedRecents(page);
   await page.getByRole('heading', { name: 'Proyecto 1', exact: true }).click();
   await page.getByRole('button', { name: 'Guardar proyecto .scs', exact: true }).click();
   await expect(page.getByText('Copia guardada en tu equipo', { exact: true })).toBeVisible();
@@ -120,6 +129,6 @@ test('saving to a chosen file marks only that revision and edits require a new c
   await page.getByRole('switch', { name: 'Mostrar título en el vídeo', exact: true }).click();
   await expect(page.getByText('Sólo en este navegador', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Volver al inicio de SonCeibe Studio', exact: true }).click();
-  await createSixth(page);
+  await createProject(page, 'Séptimo proyecto');
   await expect(page.getByRole('dialog')).toContainText('Proyecto 1');
 });

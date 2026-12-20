@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>Crear letras · SonCeibe Studio</title>
+  <link rel="stylesheet" href="crear-letras.css">
+  <script src="crear-letras.js" defer></script>
+</head>
+<body>
+  <main>
+    <header>
+      <a id="back" href="./">← Volver a Studio</a>
+      <p class="brand">SonCeibe Studio</p>
+      <h1>Crear letras</h1>
+    </header>
+    <div class="workspace">
+      <aside aria-label="Biblioteca de letras">
+        <h2>Tus borradores</h2>
+        <label for="drafts">Abrir un borrador</label>
+        <select id="drafts"></select>
+        <button id="new-draft" type="button">Nuevo borrador</button>
+        <button id="open-file" type="button">Abrir TXT o LRC</button>
+        <input id="file" type="file" accept=".txt,.lrc,text/plain" hidden>
+      </aside>
+      <section aria-label="Editor de letras">
+        <label for="title">Título</label>
+        <input id="title" type="text" autocomplete="off" placeholder="Nombre de la canción">
+        <label for="lyrics">Letra</label>
+        <div class="sections" aria-label="Añadir una sección">
+          <button type="button" data-section="Estrofa">Estrofa</button>
+          <button type="button" data-section="Estribillo">Estribillo</button>
+          <button type="button" data-section="Puente">Puente</button>
+        </div>
+        <textarea id="lyrics" rows="15" placeholder="Escribe o pega aquí la letra de tu canción"></textarea>
+        <footer>
+          <p id="status" role="status" aria-live="polite"></p>
+          <button id="save" type="button" class="primary">Guardar en el PC</button>
+        </footer>
+      </section>
+    </div>
+  </main>
+</body>
+</html>

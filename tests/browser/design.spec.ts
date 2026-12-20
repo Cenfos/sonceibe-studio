@@ -39,8 +39,56 @@ test('format contains photos and style contains a single preset picker which pre
   await page.locator('.studio-preview-stage canvas').screenshot({ path: 'test-results/rustic-style-preview.png' });
 });
 
+test('a prepared style gives the choice to keep or replace the customized lyric font and color', async ({ page }) => {
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await page.getByRole('combobox').filter({ hasText: /^Inter$/ }).click();
+  await page.getByRole('option', { name: 'Verdana', exact: true }).click();
+  await page.locator('div.space-y-2').filter({ has: page.getByText('Color de texto', { exact: true }) })
+    .locator('input[type="color"]').fill('#3478bc');
+
+  await page.getByRole('button', { name: 'Estilo', exact: true }).click();
+  const rustic = page.getByRole('button', { name: /Rústico · Ramas/ });
+  const dialog = page.getByRole('alertdialog', { name: '¿Conservar la fuente y el color de la letra?' });
+  await rustic.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('Rústico · Ramas');
+  await dialog.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(rustic).toBeFocused();
+  await expect(rustic).toHaveAttribute('aria-pressed', 'false');
+
+  await rustic.click();
+  await dialog.getByRole('button', { name: 'Conservar fuente y color', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings)).toMatchObject({
+    visualStyle: 'rustico-ramas', text: { fontFamily: 'Verdana', color: '#3478bc' },
+    background: { type: 'images', gradientFrom: '#30271e' }, effects: { vignette: true },
+  });
+
+  const rock = page.getByRole('button', { name: /Rock Galego/ });
+  await rock.click();
+  await dialog.getByRole('button', { name: 'Usar los del estilo', exact: true }).click();
+  await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings)).toMatchObject({
+    visualStyle: 'rock-galego', text: { fontFamily: 'Impact', color: '#f4eee5' },
+  });
+
+  await rustic.click();
+  await expect(rustic).toHaveAttribute('aria-pressed', 'true');
+  await expect(dialog).toHaveCount(0);
+});
+
 test.describe('mobile design sections', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('a prepared style can keep the mobile lyric color', async ({ page }) => {
+    await page.getByRole('button', { name: 'Estilo', exact: true }).click();
+    const color = page.getByLabel('Color de la letra', { exact: true });
+    await color.fill('#3478bc');
+    await page.getByRole('button', { name: /Rústico · Ramas/ }).click();
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Conservar fuente y color', exact: true }).click();
+    await expect(color).toHaveValue('#3478bc');
+    await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings)).toMatchObject({
+      visualStyle: 'rustico-ramas', text: { fontFamily: 'Inter', color: '#3478bc' },
+    });
+  });
+
   test('photos and styles have separate steps and the new frame works with existing photos', async ({ page }) => {
     await page.getByRole('button', { name: 'Formato', exact: true }).click();
     await expect(page.getByRole('button', { name: /Rústico · Ramas/ })).toHaveCount(0);
@@ -52,7 +100,7 @@ test.describe('mobile design sections', () => {
     await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.visualStyle)).toBe('rustico-ramas');
     const saved = await page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.background);
     expect(saved.type).toBe('images'); expect(saved.images).toEqual(background.images); expect(saved.photoClips).toEqual(background.photoClips);
-    await page.getByRole('button', { name: 'Vídeo', exact: true }).click();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Crear MP4 para móvil', exact: true })).toBeVisible();
   });
 });

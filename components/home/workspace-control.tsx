@@ -24,7 +24,7 @@ const initialInfo: WorkspaceInfo = {
   permission: 'prompt',
 };
 
-export function WorkspaceControl() {
+export function WorkspaceControl({ onChange }: { onChange: () => void }) {
   const { projects, importProject } = useStore();
   const userId = useStudioUserId();
   const [info, setInfo] = useState<WorkspaceInfo>(initialInfo);
@@ -50,6 +50,7 @@ export function WorkspaceControl() {
       toast.error(error instanceof Error ? error.message : 'No se pudo configurar la carpeta de trabajo');
     } finally {
       setBusy(false);
+      onChange();
     }
   };
 
@@ -71,6 +72,7 @@ export function WorkspaceControl() {
       toast.error('No se pudo reconectar la carpeta de trabajo');
     } finally {
       setBusy(false);
+      onChange();
     }
   };
 
@@ -106,29 +108,31 @@ export function WorkspaceControl() {
   const connected = info.configured && info.permission === 'granted';
 
   return (
-    <details className="rounded-lg border border-border bg-card/50 p-3">
-      <summary className="cursor-pointer text-sm font-medium">Carpeta local · opcional</summary>
-      <div className="mt-3 flex flex-wrap items-center gap-3">
+    <div className="rounded-lg border border-border bg-card/50 p-3">
+      <div className="flex flex-wrap items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/15">
           <HardDrive className="h-4 w-4 text-primary" />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="text-sm font-medium">Copias en una carpeta local</div>
+          <div className="text-sm font-medium">Carpeta de trabajo</div>
           <div className="text-xs text-muted-foreground break-words">
             {connected
               ? `Carpeta elegida: ${info.folderName} · copias locales automáticas`
               : info.configured
                 ? `${info.folderName} · necesita permiso`
-                : 'Opcional: guarda también una copia física de tus proyectos y audios'}
+                : 'Conecta una carpeta para guardar copias automáticas de tus proyectos y audios'}
           </div>
         </div>
         {!info.configured ? (
           <Button size="sm" variant="outline" onClick={selectFolder} disabled={busy} className="gap-1.5 shrink-0">
             <FolderOpen className="h-4 w-4" />
-            Elegir
+            Conectar carpeta
           </Button>
         ) : connected ? (
           <div className="flex items-center gap-1 shrink-0">
+            <Button size="sm" variant="ghost" onClick={onChange} disabled={busy} aria-label="Actualizar carpeta de trabajo" title="Actualizar carpeta de trabajo">
+              <RefreshCw className="h-4 w-4" />
+            </Button>
             <Button size="sm" variant="ghost" onClick={recover} disabled={busy} title="Recuperar proyectos desde esta carpeta">
               <RotateCcw className="h-4 w-4" />
             </Button>
@@ -143,6 +147,6 @@ export function WorkspaceControl() {
           </Button>
         )}
       </div>
-    </details>
+    </div>
   );
 }

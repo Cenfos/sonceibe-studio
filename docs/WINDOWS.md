@@ -1,12 +1,17 @@
 # Studio para Windows
 
-La aplicación Tauri 2 abre la web de Studio en WebView2. Necesita conexión; no incluye un servidor Next.js local. No concede comandos nativos a la web. La sesión de escritorio se conserva dentro de WebView2 y es independiente de la del navegador. Para mover proyectos existentes, guardar e importar el archivo .scs.
+La aplicación Tauri 2 abre Studio en WebView2 y conserva su propia sesión. **Actualizar Studio**, en el inicio, recarga la versión web publicada. Las funciones del editor reciben los cambios al abrir la aplicación o pulsar ese botón. Una actualización del instalador es necesaria cuando cambia el programa de Windows.
+
+## Vídeos y letras en el PC
+
+- **Vídeos guardados** reúne las exportaciones nuevas de escritorio y los archivos de la carpeta que elijas. Puedes reproducirlos y abrir el proyecto original desde una exportación. Los vídeos que sólo están en una carpeta se pueden abrir como material de un proyecto nuevo. Guarda el `.scs` y conecta una carpeta de trabajo para conservar copias editables fuera de la lista de recientes.
+- **Crear letras** abre un editor con borradores locales, secciones de canción y guardado de archivos TXT o LRC. El botón **Guardar en el PC** abre el selector de archivos cuando está disponible. Los LRC que abras conservan sus marcas de tiempo. El instalador añade **SonCeibe - Crear letras** al menú Inicio de Windows. También se puede abrir sin conexión desde el menú **Studio → Crear letras sin conexión**. Sus borradores se pueden mover entre el PC y la web como archivos.
 
 ## Compilar
 
 Instalar Rust estable MSVC, herramientas C++ de Visual Studio y WebView2. Instalar CLI con `cargo install tauri-cli --version "^2" --locked`.
 
-En PowerShell, definir `$env:STUDIO_DESKTOP_URL="https://URL-REAL-DE-STUDIO"` y ejecutar `npm run desktop:build`. El comando rechaza una URL vacía o sin HTTPS. El instalador se genera en `src-tauri/target/release/bundle/nsis/`.
+En PowerShell, definir `$env:STUDIO_DESKTOP_URL="https://sonceibe-studio.vercel.app/studio"` y ejecutar `npm run desktop:build`. El instalador se genera en `src-tauri/target/release/bundle/nsis/`. Conserva este origen al publicar nuevas versiones para que WebView2 siga accediendo a la sesión y a los proyectos de instalaciones anteriores.
 
 Para desarrollar, ejecutar `npm run dev` y, en otra terminal, `npm run desktop:dev`.
 
@@ -22,6 +27,6 @@ Al publicar una nueva versión, compilar con el workflow **Windows installer**, 
 
 Las respuestas de descarga son privadas y sin caché. Sin instalador, la ruta devuelve 503; ante un fallo de almacenamiento, devuelve 502 sin revelar credenciales. La aplicación de escritorio utiliza https://sonceibe-studio.vercel.app.
 
-El instalador no está firmado hasta configurar un certificado de firma de Windows en el proceso de publicación. No se ha añadido actualización automática.
+El instalador necesita un certificado de firma de Windows para distribuirse firmado. Las actualizaciones del programa de Windows siguen el flujo de publicación del instalador. El editor de vídeo obtiene sus cambios mediante la actualización descrita arriba.
 
 Referencia: https://v2.tauri.app/distribute/windows-installer/

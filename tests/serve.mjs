@@ -11,6 +11,11 @@ createServer(async (request, response) => {
   if (request.url === '/bundle.js' || request.url === '/styles.css') {
     response.setHeader('Content-Type', request.url.endsWith('.js') ? 'text/javascript' : 'text/css');
     response.end(await readFile(`tests/.generated${request.url}`));
+  } else if (/^\/studio\/crear-letras\.(?:html|css|js)$/.test(request.url || '')) {
+    const file = request.url.slice('/studio/'.length);
+    const type = file.endsWith('.html') ? 'text/html' : file.endsWith('.css') ? 'text/css' : 'text/javascript';
+    response.setHeader('Content-Type', `${type}; charset=utf-8`);
+    response.end(await readFile(`public/${file}`));
   } else if (request.url?.startsWith('/api/')) { response.setHeader('Content-Type', 'application/json'); response.end('{}'); }
   else { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><html class="dark"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>'); }
 }).listen(4174, '127.0.0.1');

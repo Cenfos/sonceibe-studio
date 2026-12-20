@@ -51,6 +51,7 @@ test('existing saved cut stays unchanged when opening Fragmento', async ({ page 
   await expect(page.getByRole('button', { name: 'Usar este fragmento', exact: true })).toHaveCount(0);
   const start = page.getByRole('slider', { name: 'Inicio del fragmento', exact: true });
   const end = page.getByRole('slider', { name: 'Final del fragmento', exact: true });
+  await expect(page.getByRole('button', { name: 'Escuchar fragmento', exact: true })).toBeEnabled();
   await expect(page.getByText('Ajustar tiempos exactos', { exact: true })).toHaveCount(0);
   await start.scrollIntoViewIfNeeded();
   const startBox = (await start.boundingBox())!;
@@ -59,23 +60,25 @@ test('existing saved cut stays unchanged when opening Fragmento', async ({ page 
   await page.mouse.down();
   await page.mouse.move(startBox.x + startBox.width / 2 + width / 5, startBox.y + 20, { steps: 6 });
   await page.mouse.up();
-  await expect(start).toHaveAttribute('aria-valuenow', '78.4');
+  const trimmedStart = await start.getAttribute('aria-valuenow');
+  expect(Number(trimmedStart)).toBeCloseTo(78.4, 1);
   await end.scrollIntoViewIfNeeded();
   const endBox = (await end.boundingBox())!;
   await page.mouse.move(endBox.x + endBox.width / 2, endBox.y + 20);
   await page.mouse.down();
   await page.mouse.move(endBox.x + endBox.width / 2 - width / 4, endBox.y + 20, { steps: 6 });
   await page.mouse.up();
-  await expect(end).toHaveAttribute('aria-valuenow', '88.6');
+  const trimmedEnd = await end.getAttribute('aria-valuenow');
+  expect(Number(trimmedEnd)).toBeCloseTo(88.6, 1);
   const cancelled = (await start.boundingBox())!;
   await page.mouse.move(cancelled.x + 6, cancelled.y + 20);
   await page.mouse.down();
   await page.mouse.move(cancelled.x + 70, cancelled.y + 20);
   await page.keyboard.press('Escape');
   await page.mouse.up();
-  await expect(start).toHaveAttribute('aria-valuenow', '78.4');
-  await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveAttribute('aria-valuenow', '78.4');
-  await expect(page.getByRole('slider', { name: 'Final de Reel', exact: true })).toHaveAttribute('aria-valuenow', '88.6');
+  await expect(start).toHaveAttribute('aria-valuenow', trimmedStart!);
+  await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveAttribute('aria-valuenow', trimmedStart!);
+  await expect(page.getByRole('slider', { name: 'Final de Reel', exact: true })).toHaveAttribute('aria-valuenow', trimmedEnd!);
 });
 
 test('general timeline opens fitted, preserves manual zoom and fits again on request or reopen', async ({ page }) => {

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseReelFragment, downloadDesktopReel, inspectReelDownload, moveFragmentBoundary, openReelExport, reelGuide } from '../reel-ui';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/'); await page.evaluate(() => window.studioTest.seed()); await page.goto('/?ui');
@@ -9,8 +10,11 @@ for (const closeWith of ['button', 'x'] as const) {
   test(`cancel full video generation with ${closeWith} and retry as a Reel`, async ({ page }) => {
     const downloads: string[] = [];
     page.on('download', download => downloads.push(download.suggestedFilename()));
+    await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeEnabled();
     await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     const dialog = page.getByRole('dialog');
+    // Keep cancellation independent of the browser capturing the full song's audio track.
+    await dialog.getByLabel('Incluir música', { exact: true }).uncheck();
     await dialog.getByRole('button', { name: 'Crear MP4 móvil 9:16', exact: true }).click();
     await expect(dialog.getByRole('button', { name: 'Cancelar creación', exact: true })).toBeVisible();
     await expect.poll(() => page.locator('canvas').count()).toBeGreaterThan(1);
@@ -19,36 +23,29 @@ for (const closeWith of ['button', 'x'] as const) {
     await expect.poll(() => page.locator('canvas').count()).toBe(1);
     await expect(page.getByRole('button', { name: 'Reproducir', exact: true })).toBeVisible();
     expect(downloads).toEqual([]);
-    await page.getByRole('button', { name: 'Reel', exact: true }).click();
-    await dialog.getByLabel('Fin (segundos)').fill('2');
-    await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
-    await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-    await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 30000 });
+    await chooseReelFragment(page, 0, 2);
+    await downloadDesktopReel(await openReelExport(page));
+    expect(downloads).toHaveLength(1);
   });
 }
 
 test('cancel Reel generation and reopen its settings', async ({ page }) => {
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
+  await chooseReelFragment(page, 0, 3);
+  const dialog = await openReelExport(page);
   await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
   await dialog.getByRole('button', { name: 'Cancelar creación', exact: true }).click();
   await expect(dialog).not.toBeVisible();
   await expect.poll(() => page.locator('canvas').count()).toBe(1);
   await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  await expect(dialog.getByLabel('Fin (segundos)')).toHaveValue('30');
-  await expect(dialog.getByRole('button', { name: 'Continuar', exact: true })).toBeEnabled();
+  const guide = reelGuide(page);
+  await expect(guide.getByRole('slider', { name: 'Final del fragmento', exact: true })).toHaveAttribute('aria-valuenow', '3');
+  await expect(guide.getByRole('button', { name: 'Continuar', exact: true })).toBeEnabled();
 });
 
 test('advanced Reel text changes reach the canvas with a cover and title visibility stays in sync', async ({ page }) => {
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('2');
-  await dialog.getByLabel('Fin (segundos)').fill('6');
-  await dialog.getByRole('button', { name: '2. Diseño', exact: true }).click();
-  await dialog.getByLabel('Portada del Reel').setInputFiles({ name: 'cover.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="108" height="192"><rect width="108" height="192" fill="black"/></svg>') });
-  await expect(dialog.getByRole('link', { name: 'Descargar portada' })).toBeVisible();
-  await page.keyboard.press('Escape');
+  const guide = await chooseReelFragment(page, 2, 6);
+  await guide.getByLabel('Portada del fragmento (opcional)').setInputFiles({ name: 'cover.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="108" height="192"><rect width="108" height="192" fill="black"/></svg>') });
+  await expect(guide.getByRole('button', { name: 'Quitar portada y usar el montaje' })).toBeVisible();
   await page.evaluate(() => {
     const original = CanvasRenderingContext2D.prototype.fillText;
     (window as any).reelDraws = [];
@@ -61,8 +58,7 @@ test('advanced Reel text changes reach the canvas with a cover and title visibil
   await page.getByRole('slider', { name: 'Posición del reproductor', exact: true }).fill('3');
   await page.getByRole('button', { name: 'Texto', exact: true }).click();
   await page.getByText('Color de texto', { exact: true }).locator('..').locator('input[type=color]').fill('#00ff00');
-  // The fourth select is the lyric font, after the title font, weight and shape.
-  await page.getByRole('combobox').nth(3).click();
+  await page.getByRole('combobox').filter({ hasText: /^Inter$/ }).click();
   await page.getByRole('option', { name: 'Georgia', exact: true }).click();
   await expect.poll(() => page.evaluate(() => (window as any).reelDraws.some((draw: any) => draw.text.includes('Primera') && draw.color === '#00ff00' && draw.font.includes('Georgia')))).toBe(true);
   await page.getByRole('switch', { name: 'Mostrar título en el vídeo' }).click();
@@ -71,15 +67,15 @@ test('advanced Reel text changes reach the canvas with a cover and title visibil
   await page.getByRole('slider', { name: 'Posición del reproductor', exact: true }).fill('3.2');
   await expect.poll(() => page.evaluate(() => (window as any).reelDraws.length)).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as any).reelDraws.some((draw: any) => draw.text.includes('Prueba Studio')))).toBe(false);
-  await page.getByText('Vista y edición', { exact: true }).click();
-  await page.getByRole('button', { name: 'Ajustes avanzados del Reel', exact: true }).click();
-  await expect(dialog.getByLabel('Título', { exact: true })).not.toBeChecked();
-  await dialog.getByLabel('Título', { exact: true }).check();
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Reel', exact: true }).click();
+  await expect(guide.getByLabel('Mostrar título en el Reel', { exact: true })).not.toBeChecked();
+  await guide.getByLabel('Mostrar título en el Reel', { exact: true }).check();
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
   await expect(page.getByRole('switch', { name: 'Mostrar título en el vídeo' })).toHaveAttribute('aria-checked', 'true');
 });
 
 test('Reels saves the range and cover, exports only the fragment and preserves the original', async ({ page }) => {
+  await page.getByLabel('Zoom horizontal', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Seleccionar Reel', exact: true }).click();
   const ruler = page.getByRole('slider', { name: 'Cursor de reproducción', exact: true });
   await ruler.click({ position: { x: 40, y: 12 } });
@@ -89,33 +85,34 @@ test('Reels saves the range and cover, exports only the fragment and preserves t
   await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveAttribute('aria-valuenow', '2');
   await expect(page.getByRole('slider', { name: 'Final de Reel', exact: true })).toHaveAttribute('aria-valuenow', '4');
   await page.screenshot({ path: 'test-results/reel-timeline.png', animations: 'disabled' });
-  await page.getByRole('button', { name: 'Crear Reel', exact: true }).click();
-  await expect(page.getByLabel('Inicio (segundos)')).toHaveCount(0);
-  await page.getByLabel('Portada del Reel').setInputFiles({ name: 'cover.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="108" height="192"><rect width="108" height="192" fill="red"/></svg>') });
-  await expect(page.getByRole('link', { name: 'Descargar portada' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ajustar Reel en la guía', exact: true }).click();
+  const guide = reelGuide(page);
+  await guide.getByLabel('Portada del fragmento (opcional)').setInputFiles({ name: 'cover.svg', mimeType: 'image/svg+xml', buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="108" height="192"><rect width="108" height="192" fill="red"/></svg>') });
+  await expect(guide.getByRole('button', { name: 'Quitar portada y usar el montaje' })).toBeVisible();
   await page.screenshot({ path: 'test-results/reel-desktop.png' });
-  await page.getByRole('button', { name: 'Crear Reel MP4' }).click();
-  await expect(page.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 30000 });
-  const video = page.locator('[role="dialog"] video');
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.duration)).toBeGreaterThan(1.5);
-  expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeLessThan(3);
-  expect(await video.evaluate((el: HTMLVideoElement) => [el.videoWidth, el.videoHeight])).toEqual([1080, 1920]);
+  const download = await downloadDesktopReel(await openReelExport(page));
+  const video = await inspectReelDownload(page, download);
+  expect(video.duration).toBeGreaterThan(1.5);
+  expect(video.duration).toBeLessThan(3);
+  expect([video.width, video.height]).toEqual([1080, 1920]);
   await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.reel?.end)).toBe(4);
   const settings = await page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings);
   expect(settings.audioDuration).toBe(120); expect(settings.lyrics[1].end).toBe(120);
   expect(settings.background.photoClips).toHaveLength(1);
   await page.reload(); await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
   await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveAttribute('aria-valuenow', '2');
-  await page.getByRole('button', { name: 'Crear Reel', exact: true }).click();
-  await expect(page.getByRole('link', { name: 'Descargar portada' })).toBeVisible();
+  await page.getByRole('button', { name: 'Ajustar Reel en la guía', exact: true }).click();
+  await expect(guide.getByRole('button', { name: 'Quitar portada y usar el montaje' })).toBeVisible();
 
 });
 
 
 test('timeline Reel handles drag after scroll, support fine keys and undo', async ({ page }) => {
+  await page.getByLabel('Zoom horizontal', { exact: true }).fill('20');
   await page.getByRole('button', { name: 'Seleccionar Reel', exact: true }).click();
-  await page.locator('.studio-timeline-scroll').evaluate(el => el.scrollLeft = 200);
   const end = page.getByRole('slider', { name: 'Final de Reel', exact: true });
+  await end.scrollIntoViewIfNeeded();
+  await page.locator('.studio-timeline-scroll').evaluate(el => el.scrollLeft = 200);
   const box = (await end.boundingBox())!;
   await page.mouse.move(box.x + 4, box.y + 12); await page.mouse.down();
   await page.mouse.move(box.x + 104, box.y + 12, { steps: 8 }); await page.mouse.up();
@@ -155,7 +152,7 @@ test('mobile exposes Reels and does not restore a cleared style on export', asyn
   await page.getByRole('button', { name: /Rock Galego/ }).click();
   await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.visualStyle)).toBe('rock-galego');
   await page.getByRole('button', { name: 'Quitar estilo preparado', exact: true }).click();
-  await page.getByRole('button', { name: 'Vídeo', exact: true }).click();
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Reels', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Reels', exact: true }).click();
   await page.screenshot({ path: 'test-results/reel-mobile.png', animations: 'disabled' });
@@ -167,23 +164,20 @@ test('mobile exposes Reels and does not restore a cleared style on export', asyn
 });
 
 
-test('guided Reel offers quick durations and keeps exact manual editing', async ({ page }) => {
+test('guided Reel offers a 30-second selection and keeps exact boundary edits', async ({ page }) => {
   await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: '15 segundos', exact: true }).click();
-  await expect(dialog.getByLabel('Fin (segundos)')).toHaveValue('15');
-  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
-  await expect(dialog.getByLabel('Portada del Reel')).toBeVisible();
-  await dialog.getByRole('button', { name: 'Continuar', exact: true }).click();
-  await expect(dialog.getByLabel('Resumen del Reel')).toContainText('15.0 s');
-  await dialog.getByRole('button', { name: 'Ajustar manualmente' }).click();
-  await dialog.getByLabel('Inicio (segundos)').fill('2');
-  await dialog.getByLabel('Fin (segundos)').fill('7');
-  await expect(dialog.getByLabel('Resumen del Reel')).toContainText('5.0 s');
-  await dialog.getByRole('button', { name: 'Volver a la guía' }).click();
-  await dialog.getByRole('button', { name: '1. Fragmento', exact: true }).click();
-  await expect(dialog.getByLabel('Inicio (segundos)')).toHaveValue('2');
-  await page.keyboard.press('Escape');
+  const guide = reelGuide(page);
+  const start = guide.getByRole('slider', { name: 'Inicio del fragmento', exact: true });
+  const end = guide.getByRole('slider', { name: 'Final del fragmento', exact: true });
+  await expect(end).toHaveAttribute('aria-valuenow', '30');
+  await guide.getByRole('button', { name: 'Usar este fragmento', exact: true }).click();
+  await expect(guide.getByLabel('Portada del fragmento (opcional)')).toBeVisible();
+  await moveFragmentBoundary(start, 2);
+  await moveFragmentBoundary(end, 7);
+  await guide.getByRole('button', { name: '6. Exportar', exact: true }).click();
+  await expect(guide).toContainText('2.0–7.0 s · 5.0 s');
+  await guide.getByRole('button', { name: '2. Fragmento', exact: true }).click();
+  await expect(start).toHaveAttribute('aria-valuenow', '2');
   await expect(page.getByRole('button', { name: 'Seleccionar Reel', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveAttribute('aria-valuenow', '2');
 });
@@ -235,23 +229,17 @@ test('video guide offers optional lyrics between audio and format and imports TX
 });
 
 test('Reel lyrics sync only the selected audio and persist separately from project lyrics', async ({ page }) => {
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('40');
-  await dialog.getByLabel('Fin (segundos)').fill('43');
-  await dialog.getByRole('button', { name: '2. Diseño', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Letra sólo para este Reel' }).click();
-  await dialog.getByLabel('Frases del Reel', { exact: true }).fill('Frase exclusiva');
-  await dialog.getByRole('button', { name: 'Preparar frases', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Sincronizar sólo este fragmento' }).click();
-  await expect.poll(async () => parseFloat(await dialog.getByLabel('Posición de sincronización').innerText())).toBeGreaterThan(0);
-  await dialog.getByRole('button', { name: 'Marcar entrada de frase' }).click();
-  await expect(dialog.getByRole('button', { name: 'Marcar final y terminar' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Sincronizar sólo este fragmento' })).toBeVisible({ timeout: 6000 });
-  await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true })).toBeEnabled();
-  await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-  await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 30000 });
+  const guide = await chooseReelFragment(page, 40, 43);
+  await guide.getByRole('button', { name: '3. Letra', exact: true }).click();
+  await guide.getByRole('button', { name: 'Letra sólo para este Reel' }).click();
+  await guide.getByLabel('Frases del Reel', { exact: true }).fill('Frase exclusiva');
+  await guide.getByRole('button', { name: 'Preparar frases', exact: true }).click();
+  await guide.getByRole('button', { name: 'Sincronizar sólo este fragmento' }).click();
+  await expect.poll(async () => parseFloat(await guide.getByLabel('Posición de sincronización').innerText())).toBeGreaterThan(0);
+  await guide.getByRole('button', { name: 'Marcar entrada de frase' }).click();
+  await expect(guide.getByRole('button', { name: 'Marcar final y terminar' })).toBeVisible();
+  await expect(guide.getByRole('button', { name: 'Sincronizar sólo este fragmento' })).toBeVisible({ timeout: 6000 });
+  await downloadDesktopReel(await openReelExport(page));
   const saved = await page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings);
   expect(saved.lyrics[0].text).toBe('Primera frase');
   expect(saved.lyrics[1].start).toBe(110);
@@ -259,80 +247,61 @@ test('Reel lyrics sync only the selected audio and persist separately from proje
   expect(saved.reel!.lyrics![0].start).toBeLessThan(3);
   await page.reload(); await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
   await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  await dialog.getByRole('button', { name: '2. Diseño', exact: true }).click();
-  await expect(dialog.getByLabel('Frases del Reel', { exact: true })).toHaveValue('Frase exclusiva');
-  await dialog.getByRole('button', { name: 'Usar letra del proyecto' }).click();
-  await expect(dialog.getByText('No hay letra sincronizada en este fragmento.', { exact: false })).toBeVisible();
+  await guide.getByRole('button', { name: '3. Letra', exact: true }).click();
+  await expect(guide.getByLabel('Frases del Reel', { exact: true })).toHaveValue('Frase exclusiva');
+  await guide.getByRole('button', { name: 'Usar letra del proyecto' }).click();
+  await expect(guide.getByText('No hay letra sincronizada en este fragmento.', { exact: false })).toBeVisible();
 });
 
 
-test('boundary sliders seek audio and current-position buttons preserve an arbitrary Reel length', async ({ page }) => {
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('50');
-  await dialog.getByRole('slider', { name: 'Mover inicio', exact: true }).press('ArrowRight');
-  await dialog.getByRole('button', { name: 'Usar posición actual como inicio' }).click();
-  await expect(dialog.getByLabel('Inicio (segundos)')).toHaveValue('50.01');
-  await dialog.getByLabel('Fin (segundos)').fill('83.72');
-  await dialog.getByRole('slider', { name: 'Mover fin', exact: true }).press('ArrowLeft');
-  await dialog.getByRole('button', { name: 'Usar posición actual como fin' }).click();
-  await expect(dialog.getByLabel('Fin (segundos)')).toHaveValue('83.71');
-  await expect(dialog.getByText('Duración del Reel: 33.7 s', { exact: true })).toBeVisible();
-  // Use a short arbitrary interval to check actual playback and MP4 duration.
-  await dialog.getByLabel('Fin (segundos)').fill('52.71');
-  await dialog.getByRole('button', { name: 'Usar posición actual como fin' }).click();
-  await dialog.getByRole('button', { name: 'Escuchar y previsualizar fragmento' }).click();
-  await expect(dialog.getByRole('button', { name: 'Parar fragmento', exact: true })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Escuchar y previsualizar fragmento' })).toBeVisible({ timeout: 6000 });
-  await dialog.getByRole('button', { name: '3. Exportar', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Crear Reel MP4', exact: true }).click();
-  await expect(dialog.getByRole('link', { name: 'Descargar Reel', exact: true })).toBeVisible({ timeout: 30000 });
-  const video = dialog.locator('video');
-  await expect.poll(() => video.evaluate((el: HTMLVideoElement) => el.duration)).toBeGreaterThan(2.5);
-  expect(await video.evaluate((el: HTMLVideoElement) => el.duration)).toBeLessThan(3);
+test('fragment boundaries and playback preserve an arbitrary Reel length', async ({ page }) => {
+  const guide = await chooseReelFragment(page, 50.01, 83.71);
+  const seek = guide.getByLabel('Posición dentro del fragmento');
+  await expect(seek).toHaveAttribute('min', '50.01');
+  await expect(seek).toHaveAttribute('max', '83.71');
+  await seek.fill('51');
+  await expect(seek).toHaveValue('51');
+  await moveFragmentBoundary(guide.getByRole('slider', { name: 'Final del fragmento', exact: true }), 52.71);
+  await guide.getByRole('button', { name: 'Escuchar fragmento', exact: true }).click();
+  await expect(guide.getByRole('button', { name: 'Parar fragmento', exact: true })).toBeVisible();
+  await expect(guide.getByRole('button', { name: 'Escuchar fragmento', exact: true })).toBeVisible({ timeout: 6000 });
+  const download = await downloadDesktopReel(await openReelExport(page));
+  const video = await inspectReelDownload(page, download);
+  expect(video.duration).toBeGreaterThan(2.5);
+  expect(video.duration).toBeLessThan(3);
 });
 
 
 test('guided and advanced Reel editing share lyrics, range and full-song selection', async ({ page }) => {
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  let dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('40');
-  await dialog.getByLabel('Fin (segundos)').fill('45');
-  await dialog.getByRole('button', { name: '2. Diseño', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Letra sólo para este Reel' }).click();
-  await dialog.getByLabel('Frases del Reel', { exact: true }).fill('Letra desde la guía');
-  await dialog.getByRole('button', { name: 'Preparar frases', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Abrir edición avanzada · Letra y línea de tiempo' }).click();
+  const guide = await chooseReelFragment(page, 40, 45);
+  await guide.getByRole('button', { name: '3. Letra', exact: true }).click();
+  await guide.getByRole('button', { name: 'Letra sólo para este Reel' }).click();
+  await guide.getByLabel('Frases del Reel', { exact: true }).fill('Letra desde la guía');
+  await guide.getByRole('button', { name: 'Preparar frases', exact: true }).click();
+  await page.getByRole('button', { name: 'Letra', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Editor avanzado · Letra del Reel' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Seleccionar Reel', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveAttribute('aria-valuenow', '40');
-  await page.getByLabel('Texto frase 1 del Reel').fill('Editada a mano');
-  await page.getByLabel('Inicio frase 1 del Reel').fill('1');
-  await page.getByLabel('Fin frase 1 del Reel').fill('4');
-  await expect(page.getByRole('group', { name: 'Letra 1', exact: true })).toContainText('Editada a mano');
-  if (await page.locator('details').filter({ has: page.getByText('Vista y edición', { exact: true }) }).getAttribute('open') === null) await page.getByText('Vista y edición', { exact: true }).click();
-  await page.getByRole('button', { name: 'Volver a la guía del Reel', exact: true }).click();
-  dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: '2. Diseño', exact: true }).click();
-  await expect(dialog.getByLabel('Frases del Reel', { exact: true })).toHaveValue('Editada a mano');
-  await dialog.getByText('Ajustar tiempos manualmente · segundos dentro del Reel').click();
-  await expect(dialog.getByLabel('Inicio frase 1 del Reel')).toHaveValue('1');
-  await page.keyboard.press('Escape');
-  if (await page.locator('details').filter({ has: page.getByText('Vista y edición', { exact: true }) }).getAttribute('open') === null) await page.getByText('Vista y edición', { exact: true }).click();
+  const advancedLyrics = page.getByRole('region', { name: 'Letra del Reel', exact: true });
+  await advancedLyrics.getByText('Ajustar tiempos manualmente · segundos dentro del Reel').click();
+  await advancedLyrics.getByLabel('Texto frase 1 del Reel').fill('Editada a mano');
+  await advancedLyrics.getByLabel('Inicio frase 1 del Reel').fill('1');
+  await advancedLyrics.getByLabel('Fin frase 1 del Reel').fill('4');
+  await page.getByRole('button', { name: 'Continuar con la guía paso a paso', exact: true }).click();
+  await guide.getByRole('button', { name: '3. Letra', exact: true }).click();
+  await expect(guide.getByLabel('Frases del Reel', { exact: true })).toHaveValue('Editada a mano');
+  await guide.getByText('Ajustar tiempos manualmente · segundos dentro del Reel').click();
+  await expect(guide.getByLabel('Inicio frase 1 del Reel')).toHaveValue('1');
+  await page.getByText('Vista y edición', { exact: true }).click();
   await page.getByRole('button', { name: 'Canción completa', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Seleccionar Reel', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await expect(page.getByRole('slider', { name: 'Inicio de Reel', exact: true })).toHaveCount(0);
   await expect(page.getByRole('group', { name: 'Letra 1', exact: true })).toContainText('Primera frase');
-  if (await page.locator('details').filter({ has: page.getByText('Vista y edición', { exact: true }) }).getAttribute('open') === null) await page.getByText('Vista y edición', { exact: true }).click();
-  await page.getByRole('button', { name: 'Reel · 40.0–45.0 s', exact: true }).click();
-  await expect(page.getByLabel('Texto frase 1 del Reel')).toHaveValue('Editada a mano');
-  if (await page.locator('details').filter({ has: page.getByText('Vista y edición', { exact: true }) }).getAttribute('open') === null) await page.getByText('Vista y edición', { exact: true }).click();
-  await page.getByRole('button', { name: 'Ajustes avanzados del Reel', exact: true }).click();
-  dialog = page.getByRole('dialog');
-  await expect(dialog.getByLabel('Inicio (segundos)')).toHaveValue('40');
-  await expect(dialog.getByLabel('Frases del Reel', { exact: true })).toHaveValue('Editada a mano');
-  await dialog.getByLabel('Fin (segundos)').fill('46');
-  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Reel', exact: true }).click();
+  await expect(guide.getByRole('slider', { name: 'Inicio del fragmento', exact: true })).toHaveAttribute('aria-valuenow', '40');
+  await moveFragmentBoundary(guide.getByRole('slider', { name: 'Final del fragmento', exact: true }), 46);
+  await guide.getByRole('button', { name: '3. Letra', exact: true }).click();
+  await expect(guide.getByLabel('Frases del Reel', { exact: true })).toHaveValue('Editada a mano');
   await expect(page.getByRole('slider', { name: 'Final de Reel', exact: true })).toHaveAttribute('aria-valuenow', '46');
   await page.reload(); await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Seleccionar Reel', exact: true })).toHaveAttribute('aria-pressed', 'true');
@@ -342,7 +311,7 @@ test('guided and advanced Reel editing share lyrics, range and full-song selecti
 test.describe('simple mobile editing', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test('Reels only exposes guided steps and retains its settings after reload', async ({ page }) => {
-    await page.getByRole('button', { name: 'Vídeo', exact: true }).click();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     await page.getByRole('button', { name: 'Reels', exact: true }).click();
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByRole('navigation', { name: 'Pasos del Reel' })).toBeVisible();
@@ -360,7 +329,7 @@ test.describe('simple mobile editing', () => {
     await expect(dialog.getByLabel('Resumen del Reel')).toContainText('40.0–45.0');
     await page.keyboard.press('Escape');
     await page.reload(); await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
-    await page.getByRole('button', { name: 'Vídeo', exact: true }).click();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     await page.getByRole('button', { name: 'Reels', exact: true }).click();
     await expect(dialog.getByLabel('Inicio (segundos)')).toHaveValue('40');
     await dialog.getByRole('button', { name: '2. Diseño', exact: true }).click();
@@ -384,7 +353,7 @@ test.describe('mobile music player', () => {
     await expect(player.getByRole('button', { name: 'Escuchar', exact: true })).toBeVisible();
     await player.getByRole('button', { name: 'Detener música', exact: true }).click();
     await expect(player.getByLabel('Tiempo de escucha')).toHaveText('0:00');
-    await page.getByRole('button', { name: 'Vídeo', exact: true }).click();
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click();
     await expect(player.getByRole('button', { name: 'Escuchar', exact: true })).toBeInViewport();
     await page.screenshot({ path: 'test-results/mobile-music-player.png', animations: 'disabled' });
   });
@@ -406,11 +375,7 @@ test('audio stays usable when changing Reel, full song and responsive mobile vie
   await page.setViewportSize({ width: 1440, height: 1000 });
   await expect(page.getByRole('button', { name: 'Pausar', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Detener', exact: true }).click();
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('40');
-  await dialog.getByLabel('Fin (segundos)').fill('43');
-  await page.keyboard.press('Escape');
+  await chooseReelFragment(page, 40, 43);
   if (await page.locator('details').filter({ has: page.getByText('Vista y edición', { exact: true }) }).getAttribute('open') === null) await page.getByText('Vista y edición', { exact: true }).click();
   await page.getByRole('button', { name: 'Canción completa', exact: true }).click();
   await page.getByRole('button', { name: 'Reproducir', exact: true }).click();

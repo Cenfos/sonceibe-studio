@@ -433,7 +433,7 @@ interface StoreContextValue extends State {
   openProject: (id: string) => void;
   closeProject: () => void;
   createProject: (title?: string, lyrics?: LyricLine[]) => Promise<boolean>;
-  importProject: (project: Project, audioFile: File | null, external?: boolean) => Promise<boolean>;
+  importProject: (project: Project, audioFile: File | null, external?: boolean, source?: 'file' | 'workspace') => Promise<boolean>;
   saveProjectFile: (id?: string) => Promise<boolean>;
   trimRecentProjects: () => Promise<void>;
   deleteProject: (id: string) => Promise<void>;
@@ -609,15 +609,22 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
     finally { admissionBusy.current = false; resumePersistence(); }
   }, [requestCapacity, storageKey]);
 
-  const importProject = useCallback(async (input: Project, audioFile: File | null, external = true) => {
+  const importProject = useCallback(async (input: Project, audioFile: File | null, external = true, source: 'file' | 'workspace' = 'file') => {
     if (admissionBusy.current) return false;
     const project = validateProject(input);
-    // Each opened file gets an independent cache entry and media keys.
-    project.id = genId();
+    const existing = source === 'workspace' && stateRef.current.projects.find(item => item.id === project.id);
+    if (existing && existing.settings.updatedAt >= project.settings.updatedAt) {
+      rawDispatch({ type: 'OPEN_PROJECT', id: existing.id });
+      return true;
+    }
+    // Keep a workspace project's identity when it returns to the browser. Portable files
+    // and newer workspace revisions that would overwrite an openable copy get their own ID.
+    if (source === 'file' || existing) project.id = genId();
     admissionBusy.current = true;
     try {
       const ids = await requestCapacity(MAX_RECENT_PROJECTS - 1);
       if (!ids) return false;
+      if (source === 'workspace') await persistenceQueue.current;
       if (project.settings.background.videoUrl) {
         const footage = await getSourceVideo(userId, input.id, project.settings.background.videoUrl);
         if (!footage) throw new Error('Falta el vídeo original. Guarda una copia .scs que incluya el vídeo.');
@@ -886,7 +893,7 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
   return <StoreContext.Provider value={value}>{children}
     <Dialog open={!!eviction} onOpenChange={open => { if (!open && eviction) { eviction.resolve(false); setEviction(null); } }}>
       <DialogContent>
-        <DialogHeader><DialogTitle>Conservar cinco proyectos recientes</DialogTitle><DialogDescription>«{eviction?.project.settings.title}» es el proyecto más antiguo y tiene cambios sin una copia externa confirmada. Guárdalo o descártalo antes de retirarlo del navegador. Sus archivos del PC se conservan.</DialogDescription></DialogHeader>
+        <DialogHeader><DialogTitle>Límite de {MAX_RECENT_PROJECTS} proyectos recientes</DialogTitle><DialogDescription>«{eviction?.project.settings.title}» es el proyecto más antiguo y tiene cambios sin una copia externa confirmada. Guárdalo o descártalo antes de retirarlo del navegador. Sus archivos del PC se conservan.</DialogDescription></DialogHeader>
         <Button disabled={savingFile} onClick={async () => {
           if (!eviction) return;
           const request = eviction;

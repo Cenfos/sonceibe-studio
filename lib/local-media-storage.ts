@@ -1,8 +1,10 @@
 'use client';
 
 const DB_NAME = 'sonceibe-studio-local-v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const MEDIA_STORE = 'media';
+const EXPORTS_STORE = 'exports';
+const VIDEO_FOLDERS_STORE = 'video-folders';
 
 export const LOCAL_AUDIO_URL = 'sonceibe-local://audio';
 
@@ -25,6 +27,29 @@ export interface StoredProjectVideo {
   sourceUpdatedAt: number;
 }
 
+export interface StudioVideoExport {
+  id: string;
+  projectId: string;
+  name: string;
+  createdAt: number;
+  scope: 'full' | 'reel';
+}
+
+interface ExportRecord extends StudioVideoExport {
+  userId: string;
+  blob: Blob;
+}
+
+export interface VideoDirectoryHandle {
+  name: string;
+  values(): AsyncIterableIterator<
+    | { kind: 'file'; name: string; getFile(): Promise<File> }
+    | ({ kind: 'directory' } & VideoDirectoryHandle)
+  >;
+  queryPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
+  requestPermission?: (options: { mode: 'read' }) => Promise<PermissionState>;
+}
+
 function mediaKey(userId: string, projectId: string, kind: MediaKind): string {
   return `${userId}:${projectId}:${kind}`;
 }
@@ -44,11 +69,58 @@ function openDb(): Promise<IDBDatabase> {
         const store = db.createObjectStore(MEDIA_STORE, { keyPath: 'key' });
         store.createIndex('project', ['userId', 'projectId'], { unique: false });
       }
+      if (!db.objectStoreNames.contains(EXPORTS_STORE)) {
+        db.createObjectStore(EXPORTS_STORE, { keyPath: 'id' }).createIndex('user', 'userId');
+      }
+      if (!db.objectStoreNames.contains(VIDEO_FOLDERS_STORE)) db.createObjectStore(VIDEO_FOLDERS_STORE);
     };
 
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('No se pudo abrir el almacenamiento local'));
   });
+}
+
+export async function saveStudioVideoExport(userId: string, projectId: string, name: string, blob: Blob, scope: StudioVideoExport['scope']) {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(EXPORTS_STORE, 'readwrite');
+    tx.objectStore(EXPORTS_STORE).put({ id: crypto.randomUUID(), userId, projectId, name, createdAt: Date.now(), scope, blob } satisfies ExportRecord);
+    await transactionDone(tx);
+  } finally { db.close(); }
+}
+
+export async function listStudioVideoExports(userId: string): Promise<StudioVideoExport[]> {
+  const db = await openDb();
+  try {
+    const index = db.transaction(EXPORTS_STORE).objectStore(EXPORTS_STORE).index('user');
+    const entries = await requestToPromise(index.getAll(userId) as IDBRequest<ExportRecord[]>);
+    return entries.map(({ id, projectId, name, createdAt, scope }) => ({ id, projectId, name, createdAt, scope }));
+  } finally { db.close(); }
+}
+
+export async function getStudioVideoExport(userId: string, id: string): Promise<File | null> {
+  const db = await openDb();
+  try {
+    const store = db.transaction(EXPORTS_STORE).objectStore(EXPORTS_STORE);
+    const record = await requestToPromise(store.get(id) as IDBRequest<ExportRecord | undefined>);
+    return record?.userId === userId ? new File([record.blob], record.name, { type: 'video/mp4', lastModified: record.createdAt }) : null;
+  } finally { db.close(); }
+}
+
+export async function getVideoDirectory(userId: string): Promise<VideoDirectoryHandle | undefined> {
+  const db = await openDb();
+  try {
+    return await requestToPromise(db.transaction(VIDEO_FOLDERS_STORE).objectStore(VIDEO_FOLDERS_STORE).get(userId));
+  } finally { db.close(); }
+}
+
+export async function saveVideoDirectory(userId: string, directory: VideoDirectoryHandle) {
+  const db = await openDb();
+  try {
+    const tx = db.transaction(VIDEO_FOLDERS_STORE, 'readwrite');
+    tx.objectStore(VIDEO_FOLDERS_STORE).put(directory, userId);
+    await transactionDone(tx);
+  } finally { db.close(); }
 }
 
 function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {

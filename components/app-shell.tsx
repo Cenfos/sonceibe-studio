@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { parseTxtLyrics } from '@/lib/lyrics-utils';
 import { toast } from 'sonner';
-import { HomePage } from '@/components/home/home-page';
+import { HomePage, type HomePageProps } from '@/components/home/home-page';
 import { StudioLayout } from '@/components/studio/studio-layout';
 import { MobileStudioWizard } from '@/components/mobile/mobile-studio-wizard';
 import { MobilePreviewLauncher } from '@/components/mobile/mobile-preview-launcher';
@@ -34,10 +34,13 @@ function usePhoneStudio(): boolean | null {
   return isPhone;
 }
 
-export function AppShell() {
+export function AppShell(home: HomePageProps) {
   const { currentPage, currentProject, closeProject, createProject, updateSettings } = useStore();
   const isPhone = usePhoneStudio();
   const onHome = currentPage === 'home' || !currentProject;
+  const projectId = currentProject?.id;
+  const projectTitle = currentProject?.settings.title;
+  const audioName = currentProject?.settings.audioName;
   const previousProjectId = useRef<string | null>(null);
 
   const lyricImports = useRef(new Map<string, 'pending' | 'done' | 'error'>());
@@ -83,7 +86,6 @@ export function AppShell() {
   }, [createProject]);
 
   useEffect(() => {
-    const projectId = currentProject?.id ?? null;
     if (projectId && previousProjectId.current !== projectId) {
       window.history.pushState(
         { ...window.history.state, sonCeibeView: 'project', projectId },
@@ -91,8 +93,8 @@ export function AppShell() {
         window.location.href
       );
     }
-    previousProjectId.current = projectId;
-  }, [currentProject?.id]);
+    previousProjectId.current = projectId ?? null;
+  }, [projectId]);
 
   useEffect(() => {
     const handleBack = () => {
@@ -109,27 +111,25 @@ export function AppShell() {
   }, [currentProject, closeProject, isPhone]);
 
   useEffect(() => {
-    if (!currentProject) return;
+    if (!projectId || projectTitle === undefined) return;
 
     const pendingTitle = sessionStorage.getItem(PENDING_PROJECT_TITLE_KEY)?.trim();
     if (pendingTitle) {
       sessionStorage.removeItem(PENDING_PROJECT_TITLE_KEY);
-      if (currentProject.settings.title !== pendingTitle) updateSettings({ title: pendingTitle });
+      if (projectTitle !== pendingTitle) updateSettings({ title: pendingTitle });
       return;
     }
 
-    if (currentProject.settings.audioName && isDefaultProjectTitle(currentProject.settings.title)) {
-      const derived = titleFromAudioFilename(currentProject.settings.audioName);
+    if (audioName && isDefaultProjectTitle(projectTitle)) {
+      const derived = titleFromAudioFilename(audioName);
       if (derived) updateSettings({ title: derived });
     }
-  }, [currentProject?.id, currentProject?.settings.audioName, currentProject?.settings.title, updateSettings]);
+  }, [projectId, audioName, projectTitle, updateSettings]);
 
   return (
     <div className="h-screen w-screen flex flex-col bg-background text-foreground">
       {onHome ? (
-        <>
-          <HomePage />
-        </>
+        <HomePage {...home} />
       ) : isPhone === null ? (
         <div className="h-full w-full bg-background" />
       ) : isPhone ? (

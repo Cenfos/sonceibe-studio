@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { chooseReelFragment } from '../reel-ui';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/');
@@ -40,14 +41,10 @@ test('malformed imports leave the saved project unchanged', async ({ page }) => 
 test('export defaults to the selected Reel and full-song export requires choosing that scope', async ({ page }) => {
   await page.goto('/?ui');
   await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
-  await page.getByRole('button', { name: 'Reel', exact: true }).click();
-  let dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Inicio (segundos)').fill('40');
-  await dialog.getByLabel('Fin (segundos)').fill('45');
-  await page.keyboard.press('Escape');
+  await chooseReelFragment(page, 40, 45);
   await expect(page.getByText('Editando Reel · 40.0–45.0 s · 5.0 s', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Exportar', exact: true }).click();
-  dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('dialog', { name: 'Exportar contenido' });
   await expect(dialog.getByRole('button', { name: 'Reel seleccionado', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(dialog.getByText('Vas a crear un Reel:', { exact: false })).toContainText('40.0–45.0 s · 5.0 s');
   await expect(dialog.getByRole('button', { name: 'Crear MP4 móvil 9:16', exact: true })).toHaveCount(0);

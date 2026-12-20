@@ -5,9 +5,9 @@ import { studioFontFamily } from '@/lib/studio-fonts';
 import { Palette } from 'lucide-react';
 import { useStore } from '@/lib/store';
 import { collectionOrnaments, triquetraPath, trisquelAngles, trisquelArmPath } from '@/lib/celtic-motifs';
-import { getVisualPreset, SONCEIBE_LOGO_URL, visualPresets, settingsWithVisualPreset } from '@/lib/visual-presets';
-import { preloadVisualBranding } from '@/lib/visual-branding';
+import { getVisualPreset, SONCEIBE_LOGO_URL, visualPresets } from '@/lib/visual-presets';
 import { type VisualStyleId } from '@/lib/types';
+import { useVisualPresetSelection } from './use-visual-preset-selection';
 
 export function ThemePreviewDecoration({ id, portrait = false }: { id: VisualStyleId; portrait?: boolean }) {
   if (id === 'bosque-da-triquetra' || id === 'pedra-do-trisquel') {
@@ -129,18 +129,11 @@ export function VisualPresetPicker() {
     currentProject,
     updateSettings,
   } = useStore();
+  const { selectPreset, confirmation } = useVisualPresetSelection();
 
   if (!currentProject) return null;
 
   const activeStyle = currentProject.settings.visualStyle ?? 'default';
-
-  const applyPreset = async (presetId: Exclude<VisualStyleId, 'default'>) => {
-    const preset = visualPresets.find((item) => item.id === presetId);
-    if (!preset) return;
-
-    await preloadVisualBranding(preset.id);
-    updateSettings(settingsWithVisualPreset(currentProject.settings, preset));
-  };
 
   return (
     <section className="mb-5 rounded-xl border border-border bg-card/40 p-3">
@@ -170,7 +163,7 @@ export function VisualPresetPicker() {
             <button
               key={preset.id}
               type="button"
-              onClick={() => void applyPreset(preset.id)}
+              onClick={event => selectPreset(preset, event.currentTarget)}
               className={`overflow-hidden rounded-lg border text-left transition-all ${
                 active ? 'border-primary ring-1 ring-primary/40' : 'border-border hover:border-primary/50'
               }`}
@@ -210,6 +203,7 @@ export function VisualPresetPicker() {
           );
         })}
       </div>
+      {confirmation}
     </section>
   );
 }
