@@ -75,6 +75,62 @@ test('a prepared style gives the choice to keep or replace the customized lyric 
   await expect(dialog).toHaveCount(0);
 });
 
+test('named typography keeps the two sets of manual adjustments across projects and reloads', async ({ page }) => {
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Fuente de la letra' }).click();
+  await page.getByRole('option', { name: 'Verdana', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Fuente del título' }).click();
+  await page.getByRole('option', { name: 'Uncial Antiqua · celta', exact: true }).click();
+  await page.getByRole('slider', { name: 'Tamaño', exact: true }).fill('107');
+  await page.getByRole('slider', { name: 'Tamaño título', exact: true }).fill('123');
+  await page.getByLabel('Color de la letra', { exact: true }).fill('#7b48db');
+  await page.getByLabel('Color del título', { exact: true }).fill('#f29970');
+  const expected = {
+    text: { fontFamily: 'Verdana', fontSize: 107, color: '#7b48db' },
+    titleStyle: { fontFamily: 'Uncial Antiqua', fontSize: 123, color: '#f29970' },
+  };
+  await page.getByRole('button', { name: 'Mis estilos de texto', exact: true }).click();
+  const library = page.getByRole('dialog', { name: 'Mis estilos de texto' });
+  await library.getByLabel('Nombre del estilo').fill('Violeta y cobre');
+  await library.getByRole('button', { name: 'Guardar estilo actual' }).click();
+  await expect(library.getByRole('button', { name: 'Aplicar Violeta y cobre' })).toBeVisible();
+  await library.getByLabel('Nombre del estilo').fill('violeta y cobre');
+  await library.getByRole('button', { name: 'Guardar estilo actual' }).click();
+  await expect(library.getByRole('alert')).toContainText('Ya hay un estilo con ese nombre');
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Nuevo Proyecto', exact: true }).click();
+  await page.getByLabel('Título de la canción (opcional)').fill('Otra canción');
+  await page.getByRole('button', { name: 'Crear proyecto', exact: true }).click();
+  await page.getByRole('button', { name: 'Estilo', exact: true }).click();
+  await page.getByRole('button', { name: 'Mis estilos de texto', exact: true }).click();
+  await library.getByRole('button', { name: 'Aplicar Violeta y cobre' }).click();
+  const otherSong = () => page.evaluate(async () => (await window.studioTest.savedProjects()).find(project => project.settings.title === 'Otra canción')?.settings);
+  await expect.poll(otherSong).toMatchObject({ ...expected, title: 'Otra canción', lyrics: [], background: { type: 'gradient' } });
+
+  await page.getByRole('button', { name: /^Escena/ }).click();
+  const preserve = page.getByRole('alertdialog', { name: '¿Conservar el estilo de texto?' });
+  await preserve.getByRole('button', { name: 'Conservar estilo de texto' }).click();
+  await expect.poll(otherSong).toMatchObject({ ...expected, visualStyle: 'escena' });
+});
+
+test('Áurea and Escena use distinct pairs of fonts and red shades', async ({ page }) => {
+  await page.getByRole('button', { name: 'Estilo', exact: true }).click();
+  await page.getByRole('button', { name: /^Áurea/ }).click();
+  const settings = () => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings);
+  await expect.poll(settings).toMatchObject({
+    visualStyle: 'aurea',
+    text: { fontFamily: 'IM Fell English', color: '#E13D3D', fontWeight: 400 },
+    titleStyle: { fontFamily: 'Uncial Antiqua', color: '#F29B8B', fontWeight: 400 },
+  });
+  await page.getByRole('button', { name: /^Escena/ }).click();
+  await expect.poll(settings).toMatchObject({
+    visualStyle: 'escena',
+    text: { fontFamily: 'Uncial Antiqua', color: '#EC6754', fontWeight: 400 },
+    titleStyle: { fontFamily: 'IM Fell English', color: '#FFD0B3', fontWeight: 400 },
+  });
+});
+
 test.describe('mobile design sections', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
   test('a prepared style can keep the mobile lyric color', async ({ page }) => {
@@ -87,6 +143,29 @@ test.describe('mobile design sections', () => {
     await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings)).toMatchObject({
       visualStyle: 'rustico-ramas', text: { fontFamily: 'Inter', color: '#3478bc' },
     });
+  });
+
+  test('the phone can save and apply manual typography for the title and lyrics', async ({ page }) => {
+    await page.getByRole('button', { name: 'Estilo', exact: true }).click();
+    await page.getByText('Fuente y diseño del título', { exact: true }).click();
+    const textFont = page.getByLabel('Fuente de la letra', { exact: true });
+    const titleFont = page.getByLabel('Fuente del título', { exact: true });
+    const titleColor = page.getByLabel('Color del título', { exact: true });
+    await textFont.selectOption('Georgia');
+    await titleFont.selectOption('IM Fell English');
+    await titleColor.fill('#e9a29e');
+    await page.getByRole('button', { name: 'Mis estilos de texto', exact: true }).click();
+    const library = page.getByRole('dialog', { name: 'Mis estilos de texto' });
+    await library.getByLabel('Nombre del estilo').fill('Mi estilo');
+    await library.getByRole('button', { name: 'Guardar estilo actual' }).click();
+    await library.getByRole('button', { name: 'Close', exact: true }).click();
+    await titleFont.selectOption('Arial');
+    await titleColor.fill('#ffffff');
+    await page.getByRole('button', { name: 'Mis estilos de texto', exact: true }).click();
+    await library.getByRole('button', { name: 'Aplicar Mi estilo' }).click();
+    await expect(textFont).toHaveValue('Georgia');
+    await expect(titleFont).toHaveValue('IM Fell English');
+    await expect(titleColor).toHaveValue('#e9a29e');
   });
 
   test('photos and styles have separate steps and the new frame works with existing photos', async ({ page }) => {

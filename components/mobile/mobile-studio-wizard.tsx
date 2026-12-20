@@ -49,6 +49,7 @@ import { SONCEIBE_LOGO_URL, getVisualPreset, visualPresets } from '@/lib/visual-
 import { PhotoTransitionControl } from '@/components/studio/properties/animation-tab';
 import { ThemePreviewDecoration } from '@/components/studio/properties/visual-preset-picker';
 import { useVisualPresetSelection } from '@/components/studio/properties/use-visual-preset-selection';
+import { SavedTypographyDialog } from '@/components/studio/properties/saved-typography-dialog';
 import { type VisualStyleId } from '@/lib/types';
 import { toast } from 'sonner';
 import { getExportPreflight, hasBlockingExportIssue } from '@/lib/export-preflight';
@@ -394,6 +395,7 @@ export function MobileStudioWizard() {
           )}
           {step === 3 && (
             <div className="space-y-4">
+              <SavedTypographyDialog />
               <MobileTextControls />
               <details className="rounded-lg border border-border p-3">
                 <summary className="cursor-pointer text-sm font-medium">Animación</summary>

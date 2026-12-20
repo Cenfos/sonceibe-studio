@@ -78,6 +78,7 @@ export function SliderRow({ label, value, min, max, step = 1, unit = '', onChang
       </div>
       <input
         type="range"
+        aria-label={label}
         min={min}
         max={max}
         step={step}

@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
+import { SavedTypographyDialog } from './saved-typography-dialog';
 import {
   AlignLeft,
   AlignCenter,
@@ -49,6 +50,7 @@ export function TextTab() {
 
   return (
     <div className="space-y-5">
+      <SavedTypographyDialog />
       <section className="space-y-4 rounded-xl border border-primary/25 bg-primary/5 p-3">
         <div className="flex items-start justify-between gap-3">
           <div className="flex gap-2">
@@ -88,7 +90,7 @@ export function TextTab() {
 
         <ControlRow label="Fuente del título">
           <Select value={titleStyle.fontFamily} onValueChange={(v) => updateTitleStyle({ fontFamily: v })}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger aria-label="Fuente del título" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -163,7 +165,7 @@ export function TextTab() {
         </p>
 
         <ControlRow label="Color del título">
-          <ColorInput value={titleStyle.color} onChange={(v) => updateTitleStyle({ color: v })} />
+          <ColorInput label="Color del título" value={titleStyle.color} onChange={(v) => updateTitleStyle({ color: v })} />
         </ControlRow>
 
         <div className="space-y-3">
@@ -231,7 +233,7 @@ export function TextTab() {
 
         <ControlRow label="Fuente">
           <Select value={t.fontFamily} onValueChange={(v) => updateText({ fontFamily: v })}>
-            <SelectTrigger className="w-full">
+            <SelectTrigger aria-label="Fuente de la letra" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -274,7 +276,7 @@ export function TextTab() {
       </div>
 
       <ControlRow label="Color de texto">
-        <ColorInput value={t.color} onChange={(v) => updateText({ color: v })} />
+        <ColorInput label="Color de la letra" value={t.color} onChange={(v) => updateText({ color: v })} />
       </ControlRow>
 
       <div className="space-y-3">

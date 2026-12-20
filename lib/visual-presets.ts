@@ -502,14 +502,14 @@ visualPresets.push(
 
 // Three coordinated collections, with restrained motion and clear typography.
 visualPresets.unshift(...([
-  { id: 'aurea', label: 'Áurea', description: 'Oro champán sobre obsidiana. Nudos celtas en pequeños medallones de oro tenue.', previewFrom: '#171614', previewTo: '#30251e', accent: '#e5c994', font: 'IM Fell English', ink: '#fff4df', angle: 135 },
-  { id: 'atlantico', label: 'Atlántico', description: 'Azul profundo y espuma de mar. Curvas fluidas en los bordes y una composición limpia y luminosa.', previewFrom: '#071e2b', previewTo: '#17545b', accent: '#8ed8ce', font: 'Arial', ink: '#f0fffc', angle: 165 },
-  { id: 'escena', label: 'Escena', description: 'Grafito y cobre. Ramas finas y un roble dibujado en cobre tenue, con tipografía firme.', previewFrom: '#15131b', previewTo: '#42252c', accent: '#f6ae87', font: 'Trebuchet MS', ink: '#fff2ec', angle: 115 },
+  { id: 'aurea', label: 'Áurea', description: 'Oro champán sobre obsidiana. Medallones celtas, letra roja de imprenta y título rosa.', previewFrom: '#171614', previewTo: '#30251e', accent: '#e5c994', font: 'IM Fell English', titleFont: 'Uncial Antiqua', ink: '#E13D3D', titleInk: '#F29B8B', fontWeight: 400, angle: 135 },
+  { id: 'atlantico', label: 'Atlántico', description: 'Azul profundo y espuma de mar. Curvas fluidas en los bordes y una composición limpia y luminosa.', previewFrom: '#071e2b', previewTo: '#17545b', accent: '#8ed8ce', font: 'Arial', titleFont: 'Arial', ink: '#f0fffc', titleInk: '#f0fffc', fontWeight: 600, angle: 165 },
+  { id: 'escena', label: 'Escena', description: 'Grafito y cobre. Ramas finas y un roble enmarcan la letra celta coral y el título de imprenta.', previewFrom: '#15131b', previewTo: '#42252c', accent: '#f6ae87', font: 'Uncial Antiqua', titleFont: 'IM Fell English', ink: '#EC6754', titleInk: '#FFD0B3', fontWeight: 400, angle: 115 },
 ] as const).map(collection => ({
   ...base, ...collection,
   background: { ...base.background, gradientFrom: collection.previewFrom, gradientTo: collection.previewTo, gradientAngle: collection.angle, overlay: 0 },
-  text: { ...base.text, fontFamily: collection.font, fontSize: 76, fontWeight: collection.id === 'aurea' ? 400 : 600, color: collection.ink, outlineWidth: 1, outlineColor: collection.previewFrom, shadow: true, shadowBlur: 10, shadowColor: '#000000', glow: false, lineHeight: 1.3, letterSpacing: 0.5 },
-  title: { ...base.title, fontFamily: collection.font, fontSize: 94, fontWeight: collection.id === 'aurea' ? 400 : 600, color: collection.ink, fontStyle: 'normal' as const, outlineWidth: 0, shadow: true, shadowBlur: 12, shadowColor: '#000000', glow: false, uppercase: false, topOffset: 18 },
+  text: { ...base.text, fontFamily: collection.font, fontSize: 76, fontWeight: collection.fontWeight, color: collection.ink, outlineWidth: 1, outlineColor: collection.previewFrom, shadow: true, shadowBlur: 10, shadowColor: '#000000', glow: false, lineHeight: 1.3, letterSpacing: 0.5 },
+  title: { ...base.title, fontFamily: collection.titleFont, fontSize: 94, fontWeight: collection.fontWeight, color: collection.titleInk, fontStyle: 'normal' as const, outlineWidth: 0, shadow: true, shadowBlur: 12, shadowColor: '#000000', glow: false, uppercase: false, topOffset: 18 },
   animation: { ...base.animation, in: 'fade' as const, out: 'fade' as const, duration: 0.65, karaokeColor: collection.accent, wordStagger: 55 },
   effects: { ...base.effects, overlay: 0, particles: false, lightleaks: false, vignette: false, kenburns: false },
 })));

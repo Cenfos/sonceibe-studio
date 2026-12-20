@@ -9,13 +9,15 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { useStore } from '@/lib/store';
-import { defaultTextStyle } from '@/lib/types';
+import { typographyOf } from '@/lib/saved-typography';
+import { projectTitleStyle } from '@/lib/studio-fonts';
+import { defaultTextStyle, defaultTitleStyle } from '@/lib/types';
 import { preloadVisualBranding } from '@/lib/visual-branding';
 import { getVisualPreset, settingsWithVisualPreset, type VisualPreset } from '@/lib/visual-presets';
 
 export function useVisualPresetSelection() {
   const { currentProject, updateSettings } = useStore();
-  const [pending, setPending] = useState<{ projectId: string; preset: VisualPreset } | null>(null);
+  const [pending, setPending] = useState<{ projectId: string; preset: VisualPreset; affectsTitleOrSize: boolean } | null>(null);
   const trigger = useRef<HTMLButtonElement | null>(null);
   const pendingPreset = pending && pending.projectId === currentProject?.id ? pending.preset : null;
   const cancelPreset = useCallback(() => setPending(null), []);
@@ -29,31 +31,38 @@ export function useVisualPresetSelection() {
     if (!currentProject) return;
     const { settings } = currentProject;
     const changes = settingsWithVisualPreset(settings, preset);
-    if (changes.text) {
-      const { fontFamily, color } = settings.text;
-      const presetText = getVisualPreset(settings.visualStyle)?.text;
-      const replacesFont = fontFamily !== (presetText?.fontFamily ?? defaultTextStyle.fontFamily)
-        && fontFamily !== changes.text.fontFamily;
-      const currentColor = color.toLowerCase();
-      const replacesColor = currentColor !== (presetText?.color ?? defaultTextStyle.color).toLowerCase()
-        && currentColor !== changes.text.color.toLowerCase();
+    if (changes.text && changes.titleStyle) {
+      const currentPreset = getVisualPreset(settings.visualStyle);
+      const baseText = { ...defaultTextStyle, ...currentPreset?.text };
+      const baseTitle = { ...defaultTitleStyle, ...currentPreset?.title };
+      const title = projectTitleStyle(settings);
+      const replaced = (value: string | number, original: string | number, next: string | number) => value !== original && value !== next;
+      const replacesTextFontOrColor = replaced(settings.text.fontFamily, baseText.fontFamily, changes.text.fontFamily)
+        || replaced(settings.text.color.toLowerCase(), baseText.color.toLowerCase(), changes.text.color.toLowerCase());
+      const affectsTitleOrSize = replaced(settings.text.fontSize, baseText.fontSize, changes.text.fontSize)
+        || replaced(title.fontFamily, baseTitle.fontFamily, changes.titleStyle.fontFamily)
+        || replaced(title.fontSize, baseTitle.fontSize, changes.titleStyle.fontSize)
+        || replaced(title.color.toLowerCase(), baseTitle.color.toLowerCase(), changes.titleStyle.color.toLowerCase());
 
-      if (replacesFont || replacesColor) {
+      if (replacesTextFontOrColor || affectsTitleOrSize) {
         trigger.current = button;
-        setPending({ projectId: currentProject.id, preset });
+        setPending({ projectId: currentProject.id, preset, affectsTitleOrSize });
         return;
       }
     }
     applyPreset(preset, changes);
   };
 
-  const confirmPreset = (keepFontAndColor: boolean) => {
+  const confirmPreset = (keepTypography: boolean) => {
     if (!pendingPreset || !currentProject) return;
     const { settings } = currentProject;
     const changes = settingsWithVisualPreset(settings, pendingPreset);
-    if (keepFontAndColor && changes.text) {
-      const { fontFamily, color } = settings.text;
-      changes.text = { ...changes.text, fontFamily, color };
+    if (keepTypography && changes.text) {
+      const { fontFamily, color, fontSize } = settings.text;
+      changes.text = { ...changes.text, fontFamily, color, fontSize: pending?.affectsTitleOrSize ? fontSize : changes.text.fontSize };
+      if (pending?.affectsTitleOrSize && changes.titleStyle) {
+        changes.titleStyle = { ...changes.titleStyle, ...typographyOf(projectTitleStyle(settings)) };
+      }
     }
     applyPreset(pendingPreset, changes);
   };
@@ -65,9 +74,11 @@ export function useVisualPresetSelection() {
         trigger.current?.focus();
       }}>
         <AlertDialogHeader>
-          <AlertDialogTitle>¿Conservar la fuente y el color de la letra?</AlertDialogTitle>
+          <AlertDialogTitle>{pending?.affectsTitleOrSize ? '¿Conservar el estilo de texto?' : '¿Conservar la fuente y el color de la letra?'}</AlertDialogTitle>
           <AlertDialogDescription>
-            Puedes aplicar «{pendingPreset?.label}» con la fuente y el color actuales de la letra o usar los del estilo preparado.
+            {pending?.affectsTitleOrSize
+              ? `Puedes aplicar «${pendingPreset?.label}» conservando las fuentes, tamaños y colores de la letra y del título.`
+              : `Puedes aplicar «${pendingPreset?.label}» con la fuente y el color actuales de la letra o usar los del estilo preparado.`}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <div className="grid gap-2 sm:flex sm:justify-end">
@@ -75,7 +86,7 @@ export function useVisualPresetSelection() {
           <AlertDialogAction className="bg-secondary text-secondary-foreground hover:bg-secondary/80" onClick={() => confirmPreset(false)}>
             Usar los del estilo
           </AlertDialogAction>
-          <AlertDialogAction onClick={() => confirmPreset(true)}>Conservar fuente y color</AlertDialogAction>
+            <AlertDialogAction onClick={() => confirmPreset(true)}>{pending?.affectsTitleOrSize ? 'Conservar estilo de texto' : 'Conservar fuente y color'}</AlertDialogAction>
         </div>
       </AlertDialogContent>
     </AlertDialog>

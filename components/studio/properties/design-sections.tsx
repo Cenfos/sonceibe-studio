@@ -5,6 +5,7 @@ import { emptyStyle } from '@/lib/reel';
 import { Button } from '@/components/ui/button';
 import { BackgroundTab } from './background-tab';
 import { VisualPresetPicker } from './visual-preset-picker';
+import { SavedTypographyDialog } from './saved-typography-dialog';
 
 export function FormatSection({ guided = false }: { guided?: boolean }) {
   const { currentProject, updateExport } = useStore();
@@ -20,6 +21,7 @@ export function StyleSection() {
   const { currentProject, updateSettings } = useStore();
   return <section aria-label="Estilo del vídeo" className="space-y-3">
     <p className="text-sm">Elige el estilo preparado para el marco y la letra. Tus fotos se conservan.</p>
+    <SavedTypographyDialog />
     <VisualPresetPicker />
     <Button variant="outline" size="sm" onClick={() => { if (currentProject) updateSettings(emptyStyle(currentProject.settings)); }}>Quitar estilo preparado</Button>
   </section>;
