@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { createDefaultProjectSettings, type Project, type ProjectSettings } from './types';
+import { createDefaultProjectSettings, MAX_ILLUSTRATION_IMAGES, type Project, type ProjectSettings } from './types';
 
 const defaults = createDefaultProjectSettings();
 const text = z.string().max(100_000);
@@ -31,6 +31,10 @@ const animationType = z.enum(['fade', 'zoom', 'slide', 'karaoke', 'word', 'line'
 const settingsSchema = z.object({
   title: text, artist: text, audioUrl: url, audioName: text, audioDuration: number.nonnegative(),
   lyrics,
+  illustrationImages: z.array(z.object({
+    name: text,
+    url: z.string().max(30_000_000).refine(value => /^data:image\/(?:webp|png|jpeg);base64,/i.test(value)),
+  })).max(MAX_ILLUSTRATION_IMAGES),
   background: z.object({
     type: z.enum(['image', 'images', 'video', 'color', 'gradient']), color: text,
     gradientFrom: text, gradientTo: text, gradientAngle: number, imageUrl: url,

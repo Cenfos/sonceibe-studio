@@ -18,13 +18,14 @@ import type {
   LyricLine,
   BackgroundConfig,
   BackgroundImageClip,
+  IllustrationImage,
   TextStyle,
   AnimationConfig,
   EffectsConfig,
   ExportConfig,
   SyncProgress,
 } from './types';
-import { createDefaultProjectSettings } from './types';
+import { createDefaultProjectSettings, MAX_ILLUSTRATION_IMAGES } from './types';
 
 interface State {
   externalCopies: ExternalCopies;
@@ -55,6 +56,7 @@ type Action =
   | { type: 'UPDATE_SETTINGS'; settings: Partial<ProjectSettings> }
   | { type: 'UPDATE_BACKGROUND'; background: Partial<BackgroundConfig> }
   | { type: 'ADD_PHOTO_CLIP'; projectId: string; clip: BackgroundImageClip }
+  | { type: 'ADD_ILLUSTRATION_IMAGES'; projectId: string; images: IllustrationImage[] }
   | { type: 'UPDATE_TEXT'; text: Partial<TextStyle> }
   | { type: 'UPDATE_ANIMATION'; animation: Partial<AnimationConfig> }
   | { type: 'UPDATE_EFFECTS'; effects: Partial<EffectsConfig> }
@@ -197,6 +199,19 @@ function reducer(state: State, action: Action): State {
           photoClips: [...(s.background.photoClips ?? []).filter(clip => clip.id !== action.clip.id), action.clip],
         },
       }));
+
+    case 'ADD_ILLUSTRATION_IMAGES': {
+      if (state.currentProjectId !== action.projectId) return state;
+      const current = getCurrentProject(state);
+      if (!current) return state;
+      const images = new Map(current.settings.illustrationImages?.map(image => [image.url, image]));
+      const previousSize = images.size;
+      for (const image of action.images) {
+        if (!images.has(image.url)) images.set(image.url, image);
+      }
+      if (images.size === previousSize || images.size > MAX_ILLUSTRATION_IMAGES) return state;
+      return applyToSettings(state, settings => ({ ...settings, illustrationImages: Array.from(images.values()) }));
+    }
 
     case 'UPDATE_TEXT':
       return applyToSettings(state, (s) => ({
@@ -388,7 +403,7 @@ function snapshotReason(action: Action): string | null {
     case 'REPLACE_IN_LYRICS': return 'Antes de cambiar o sincronizar la letra';
     case 'UPDATE_LYRIC': case 'ADD_LYRIC': case 'DELETE_LYRIC':
     case 'MOVE_LYRIC': case 'DUPLICATE_LYRIC': return 'Antes de editar la letra';
-    case 'UPDATE_BACKGROUND': case 'ADD_PHOTO_CLIP': return 'Antes de cambiar fotos o fondo';
+    case 'UPDATE_BACKGROUND': case 'ADD_PHOTO_CLIP': case 'ADD_ILLUSTRATION_IMAGES': return 'Antes de cambiar fotos o fondo';
     case 'UPDATE_TEXT': case 'UPDATE_EFFECTS': case 'UPDATE_ANIMATION': return 'Antes de cambiar el estilo';
     case 'UPDATE_SETTINGS':
       return action.settings.visualStyle || action.settings.background || action.settings.lyrics || action.settings.titleStyle
@@ -413,6 +428,7 @@ interface StoreContextValue extends State {
   updateSettings: (s: Partial<ProjectSettings>) => void;
   updateBackground: (b: Partial<BackgroundConfig>) => void;
   addPhotoClip: (projectId: string, clip: BackgroundImageClip) => boolean;
+  addIllustrationImages: (projectId: string, images: IllustrationImage[]) => boolean;
   updateText: (t: Partial<TextStyle>) => void;
   updateAnimation: (a: Partial<AnimationConfig>) => void;
   updateEffects: (e: Partial<EffectsConfig>) => void;
@@ -706,6 +722,20 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
     return true;
   }, [dispatch]);
 
+  const addIllustrationImages = useCallback((projectId: string, images: IllustrationImage[]) => {
+    const project = getCurrentProject(stateRef.current);
+    if (project?.id !== projectId) return false;
+    const urls = new Set([...(project.settings.illustrationImages ?? []), ...images].map(image => image.url));
+    if (urls.size > MAX_ILLUSTRATION_IMAGES) {
+      toast.error(`La guía admite hasta ${MAX_ILLUSTRATION_IMAGES} imágenes por proyecto. Elige menos archivos.`);
+      return false;
+    }
+    if (urls.size > (project.settings.illustrationImages?.length ?? 0)) {
+      dispatch({ type: 'ADD_ILLUSTRATION_IMAGES', projectId, images });
+    }
+    return true;
+  }, [dispatch]);
+
   const updateBackground = useCallback(
     (b: Partial<BackgroundConfig>) => dispatch({ type: 'UPDATE_BACKGROUND', background: b }),
     []
@@ -840,6 +870,7 @@ export function StoreProvider({ children, storageKey, migrateLegacy = false }: S
     updateSettings,
     updateBackground,
     addPhotoClip,
+    addIllustrationImages,
     updateText,
     updateAnimation,
     updateEffects,

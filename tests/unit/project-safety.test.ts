@@ -3,7 +3,7 @@ import { createDefaultProjectSettings } from '../../lib/types';
 import { getVisualPreset, settingsWithVisualPreset } from '../../lib/visual-presets';
 import { validateProject, parseProjectList } from '../../lib/project-validation';
 import { loadProjectStorage, saveProjectStorage } from '../../lib/project-storage';
-import { readPortableProjectFile, downloadCurrentProject } from '../../lib/project/download-current-project';
+import { createPortableProjectBlob, readPortableProjectFile, downloadCurrentProject } from '../../lib/project/download-current-project';
 
 const project = () => ({ id: 'safe-project', settings: createDefaultProjectSettings() });
 function storage() {
@@ -104,4 +104,14 @@ it('imports portable audio and rejects corrupted or oversized files before savin
 it('does not download an apparently complete backup if the original audio is missing', async () => {
   const saved = project(); saved.settings.audioName = 'missing.mp3';
   await expect(downloadCurrentProject(saved)).rejects.toThrow('incluir el audio');
+});
+
+it('keeps unassigned illustration photos in the portable project without adding them to the montage', async () => {
+  const saved = project();
+  const image = { name: 'Introducción.webp', url: 'data:image/webp;base64,YQ==' };
+  saved.settings.illustrationImages = [image];
+  const backup = new File([await createPortableProjectBlob(saved)], 'illustration.scs');
+  const reopened = await readPortableProjectFile(backup);
+  expect(reopened.project.settings.illustrationImages).toEqual([image]);
+  expect(reopened.project.settings.background).toEqual({ ...saved.settings.background, photoClips: [] });
 });

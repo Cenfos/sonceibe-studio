@@ -7,7 +7,7 @@ import { useAudioEngineContext } from '@/lib/audio-engine-context';
 import { formatLrcTimestamp } from '@/lib/format';
 import { lyricImageSteps, type LyricImageStep } from '@/lib/lyric-image-steps';
 import { useStore } from '@/lib/store';
-import type { ImagePlacement } from '@/lib/types';
+import type { IllustrationImage, ImagePlacement } from '@/lib/types';
 import { LyricImagePreview } from './lyric-image-preview';
 
 interface GuideImage {
@@ -17,12 +17,11 @@ interface GuideImage {
 }
 
 export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) => Promise<string> }) {
-  const { currentProject, addPhotoClip } = useStore();
+  const { currentProject, addPhotoClip, addIllustrationImages } = useStore();
   const audio = useAudioEngineContext();
   const [steps, setSteps] = useState<LyricImageStep[]>([]);
   const [index, setIndex] = useState(0);
   const [choice, setChoice] = useState<{ stepId: string; url: string } | null>(null);
-  const [uploadedImage, setUploadedImage] = useState<GuideImage | null>(null);
   const [busy, setBusy] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const stopPreview = useCallback(() => setPreviewing(false), []);
@@ -30,7 +29,9 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
   const settings = currentProject?.settings;
   const duration = audio.duration || settings?.audioDuration || 0;
   const proposed = useMemo(() => lyricImageSteps(settings?.lyrics ?? [], duration), [settings?.lyrics, duration]);
+  const canStart = proposed.length > 0 && !settings?.syncProgress.inProgress;
   const background = settings?.background;
+  const illustrationImages = settings?.illustrationImages;
   const images = useMemo(() => {
     const library = new Map<string, GuideImage>();
     if (!background) return [];
@@ -47,12 +48,14 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
       library.set(clip.url, { url: clip.url, placement: clip.placement, label });
       framed.add(clip.url);
     }
+    for (const image of illustrationImages ?? []) {
+      if (!library.has(image.url)) library.set(image.url, { url: image.url, label: image.name });
+    }
     for (const [index, clip] of (background.photoClips ?? []).entries()) {
       if (clip.url && !library.has(clip.url)) library.set(clip.url, { url: clip.url, placement: clip.placement, label: `Foto puntual ${index + 1}` });
     }
-    if (uploadedImage && !library.has(uploadedImage.url)) library.set(uploadedImage.url, uploadedImage);
     return Array.from(library.values());
-  }, [background, uploadedImage]);
+  }, [background, illustrationImages]);
   const step = steps[index];
   const clipsById = useMemo(() => new Map(background?.photoClips?.map(clip => [clip.id, clip])), [background?.photoClips]);
   const saved = step && clipsById.get(`lyric-guide-${step.id}`);
@@ -62,7 +65,8 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
     .find(clip => clip?.url) : undefined;
   const selectedHere = !!choice && choice.stepId === step?.id;
   const preferred = selectedHere ? undefined : saved || firstRefrainImage;
-  const chosenIndex = images.findIndex(image => image.url === (preferred?.url ?? choice?.url));
+  const chosenUrl = preferred?.url ?? choice?.url ?? illustrationImages?.[0]?.url;
+  const chosenIndex = images.findIndex(image => image.url === chosenUrl);
   const chosen = images[chosenIndex];
   const proposedRefrainImage = !selectedHere && !saved && !!firstRefrainImage;
   const placement = preferred ? preferred.placement : chosen?.placement;
@@ -76,6 +80,15 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
 
   if (!currentProject) return null;
   const projectId = currentProject.id;
+
+  function start() {
+    if (canStart) {
+      setSteps(proposed);
+      setIndex(0);
+      setChoice(null);
+    }
+    if (!canStart || images.length === 0) uploadInput.current?.click();
+  }
 
   function advance() {
     stopPreview();
@@ -96,37 +109,50 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
 
   async function upload(event: ChangeEvent<HTMLInputElement>) {
     const input = event.currentTarget;
-    const file = input.files?.[0];
-    if (!file) return;
+    const files = Array.from(input.files ?? []);
+    input.value = '';
+    if (!files.length) return;
     stopPreview();
     setBusy(true);
+    const prepared: IllustrationImage[] = [];
     try {
-      const url = await prepareImage(file);
-      setUploadedImage({ url, label: file.name });
-      setChoice({ stepId: step.id, url });
-    } catch {
-      toast.error('No se pudo cargar la imagen.');
+      for (const file of files) {
+        try {
+          prepared.push({ url: await prepareImage(file), name: file.name });
+        } catch { /* Continue with the other selected images. */ }
+      }
+      if (!prepared.length) {
+        toast.error('No se pudieron cargar las imágenes seleccionadas.');
+        return;
+      }
+      if (!addIllustrationImages(projectId, prepared)) return;
+      if (step) setChoice({ stepId: step.id, url: prepared[0].url });
+      if (prepared.length < files.length) toast.warning('Algunas imágenes no se pudieron abrir. Las demás ya están disponibles.');
     } finally {
-      input.value = '';
       setBusy(false);
     }
   }
 
   return (
     <section aria-label="Ilustrar canción paso a paso" className="space-y-3 rounded-xl border border-primary/30 bg-card p-4">
+      <input ref={uploadInput} aria-label="Archivos de imagen para ilustrar la canción" type="file" accept="image/*" multiple className="hidden" onChange={upload} />
       {!step ? (
         <>
-          <Button type="button" disabled={proposed.length === 0 || settings?.syncProgress.inProgress} onClick={() => {
-            setSteps(proposed);
-            setIndex(0);
-            setChoice(null);
-            setUploadedImage(null);
-          }}>Ilustrar canción paso a paso</Button>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" disabled={busy} onClick={start}>Ilustrar canción paso a paso</Button>
+            {canStart && images.length > 0 && (
+              <Button type="button" variant="outline" disabled={busy} onClick={() => uploadInput.current?.click()}>
+                {busy ? 'Preparando imágenes…' : 'Cargar imágenes nuevas'}
+              </Button>
+            )}
+          </div>
           <p className="text-sm text-muted-foreground">
-            {proposed.length
+            {canStart
               ? 'Dos imágenes para la introducción, una por cada cuatro líneas y dos para el final.'
-              : 'Carga la canción y sincroniza la letra para preparar los tramos.'}
+              : 'Puedes preparar las imágenes ahora. Carga la canción y sincroniza la letra para dividirla en tramos.'}
           </p>
+          {images.length > 0 && <p role="status" className="text-xs text-muted-foreground">{images.length} {images.length === 1 ? 'imagen disponible' : 'imágenes disponibles'}</p>}
+          {busy && (!canStart || images.length === 0) && <p role="status" className="text-xs text-muted-foreground">Preparando imágenes…</p>}
         </>
       ) : (
         <>
@@ -156,7 +182,6 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
               {chosen && <img src={chosen.url} alt="Imagen elegida" className="h-14 w-20 rounded bg-black object-contain" />}
             </div>
           )}
-          <input ref={uploadInput} aria-label="Subir imagen para este tramo" type="file" accept="image/*" className="hidden" onChange={upload} />
           <div className="flex flex-wrap gap-2">
             <Button type="button" size="sm" variant="outline"
               disabled={!previewClip || !audio.audioEl || audio.mediaBusy || !!audio.mediaError || busy}
@@ -169,7 +194,7 @@ export function LyricImageGuide({ prepareImage }: { prepareImage: (file: File) =
               </Button>
             )}
             <Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => uploadInput.current?.click()}>
-              {busy ? 'Preparando imagen…' : 'Cargar imagen nueva'}
+              {busy ? 'Preparando imágenes…' : 'Cargar imágenes nuevas'}
             </Button>
             <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={advance}>Saltar</Button>
             {index > 0 && <Button type="button" size="sm" variant="ghost" disabled={busy} onClick={() => { stopPreview(); setIndex(index - 1); }}>Anterior</Button>}

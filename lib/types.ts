@@ -193,6 +193,13 @@ export interface SyncProgress {
   inProgress: boolean;
 }
 
+export interface IllustrationImage {
+  url: string;
+  name: string;
+}
+
+export const MAX_ILLUSTRATION_IMAGES = 2_000;
+
 export interface ProjectSettings {
   editingTarget?: 'reel' | 'full';
   reel?: { selectionConfirmed?: boolean; start: number; end: number; coverUrl: string; showLyrics: boolean; showTitle: boolean; lyricsMode?: 'project' | 'custom'; lyrics?: LyricLine[]; lyricsText?: string };
@@ -202,6 +209,7 @@ export interface ProjectSettings {
   audioName: string;
   audioDuration: number;
   lyrics: LyricLine[];
+  illustrationImages?: IllustrationImage[];
   syncProgress: SyncProgress;
   background: BackgroundConfig;
   text: TextStyle;

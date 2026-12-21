@@ -1,8 +1,96 @@
 import { expect, test } from '@playwright/test';
 
+const photos = ['#b52e32', '#287cc7'].map((color, index) => ({
+  name: `Foto ${index + 1}.svg`,
+  mimeType: 'image/svg+xml',
+  buffer: Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="60" height="40"><rect width="60" height="40" fill="${color}" /></svg>`),
+}));
+
 for (const mobile of [false, true]) {
   test.describe(mobile ? 'mobile' : 'desktop', () => {
     if (mobile) test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('opens the file picker directly and offers multiple new photos in the following guide steps', async ({ page }) => {
+      await page.goto('/');
+      await page.evaluate(async () => {
+        await window.studioTest.seed();
+        const key = 'sonceibe-projects-v2:owner';
+        const projects = JSON.parse(localStorage.getItem(key)!);
+        const settings = projects[0].settings;
+        Object.assign(settings.background, { images: [], imageClips: [], photoClips: [], imageUrl: '' });
+        localStorage.setItem(key, JSON.stringify(projects));
+      });
+      await page.goto('/?ui');
+      await page.getByRole('button', { name: 'Abrir Prueba Studio', exact: true }).click();
+      await page.getByRole('button', { name: mobile ? 'Formato' : '3. Formato', exact: true }).click();
+      const guide = page.getByRole('region', { name: 'Ilustrar canción paso a paso' });
+      const pickerReady = page.waitForEvent('filechooser');
+      await guide.getByRole('button', { name: 'Ilustrar canción paso a paso' }).click();
+      const picker = await pickerReady;
+      expect(picker.isMultiple()).toBe(true);
+      await picker.setFiles(photos);
+      const options = guide.getByLabel('Imagen del proyecto').locator('option');
+      await expect(options).toHaveText(['Elige una imagen', 'Foto 1.svg', 'Foto 2.svg']);
+      await expect(guide.getByLabel('Imagen del proyecto')).toHaveValue('0');
+      const saved = () => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings);
+      await expect.poll(saved).toMatchObject({
+        illustrationImages: [{ name: 'Foto 1.svg' }, { name: 'Foto 2.svg' }],
+        background: { images: [], photoClips: [] },
+      });
+      const [first, second] = (await saved()).illustrationImages!;
+      await guide.getByRole('button', { name: 'Insertar y continuar', exact: true }).click();
+      await expect(guide.getByRole('heading')).toHaveText('Introducción · Imagen 2 de 2');
+      await guide.getByLabel('Imagen del proyecto').selectOption({ label: 'Foto 2.svg' });
+      await guide.getByRole('button', { name: 'Insertar y continuar', exact: true }).click();
+      await expect.poll(async () => (await saved()).background.photoClips?.map(clip => clip.url)).toEqual([first.url, second.url]);
+    });
+
+    test('keeps photos selected before loading the song and uses them once the guide can start', async ({ page }) => {
+      await page.goto('/');
+      const original = await page.evaluate(async () => {
+        await window.studioTest.seed();
+        const key = 'sonceibe-projects-v2:owner';
+        const projects = JSON.parse(localStorage.getItem(key)!);
+        const project = projects[0];
+        project.id = 'pending-song';
+        const settings = project.settings;
+        const song = { audioDuration: settings.audioDuration, lyrics: settings.lyrics };
+        Object.assign(settings, { audioUrl: '', audioName: '', audioDuration: 0, lyrics: [] });
+        Object.assign(settings.background, { images: [], imageClips: [], photoClips: [], imageUrl: '' });
+        localStorage.setItem(key, JSON.stringify(projects));
+        return song;
+      });
+      const openGuide = async () => {
+        await page.getByRole('button', { name: 'Abrir Prueba Studio', exact: true }).click();
+        await page.getByRole('button', { name: mobile ? 'Formato' : '3. Formato', exact: true }).click();
+      };
+      await page.goto('/?ui');
+      await openGuide();
+      const guide = page.getByRole('region', { name: 'Ilustrar canción paso a paso' });
+      const pickerReady = page.waitForEvent('filechooser');
+      await guide.getByRole('button', { name: 'Ilustrar canción paso a paso' }).click();
+      await (await pickerReady).setFiles(photos);
+      await expect(guide.getByRole('status')).toHaveText('2 imágenes disponibles');
+      const saved = () => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings);
+      await expect.poll(saved).toMatchObject({ audioDuration: 0, illustrationImages: [{ name: 'Foto 1.svg' }, { name: 'Foto 2.svg' }] });
+      await page.reload();
+      await openGuide();
+      await expect(guide.getByRole('status')).toHaveText('2 imágenes disponibles');
+
+      await page.evaluate(async song => {
+        const projects = await window.studioTest.savedProjects();
+        const project = projects[0];
+        const audio = (await window.studioTest.getProjectAudio('owner', 'fixture'))!;
+        await window.studioTest.saveProjectAudio('owner', project.id, audio);
+        Object.assign(project.settings, song, { audioUrl: 'sonceibe-local://audio', audioName: audio.name });
+        await window.studioTest.saveRecentProjects('sonceibe-projects-v2:owner', projects);
+      }, original);
+      await page.reload();
+      await openGuide();
+      await guide.getByRole('button', { name: 'Ilustrar canción paso a paso' }).click();
+      await expect(guide.getByRole('heading')).toHaveText('Introducción · Imagen 1 de 2');
+      await expect(guide.getByLabel('Imagen del proyecto').locator('option')).toHaveText(['Elige una imagen', 'Foto 1.svg', 'Foto 2.svg']);
+    });
 
     test('walks through the intro, blocks of four lyrics, and ending with optional images', async ({ page }) => {
       await page.goto('/');
