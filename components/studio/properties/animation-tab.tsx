@@ -4,6 +4,7 @@ import { useStore } from '@/lib/store';
 import { ControlRow, ColorInput, SliderRow, ToggleRow } from './controls';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { EffectsSection } from './effects-section';
 import {
   Waves,
   ZoomIn,
@@ -123,6 +124,7 @@ export function AnimationTab() {
         </ControlRow>
       )}
       </div></details>
+      <EffectsSection />
     </div>
   );
 }

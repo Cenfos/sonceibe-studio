@@ -131,8 +131,41 @@ test('Áurea and Escena use distinct pairs of fonts and red shades', async ({ pa
   });
 });
 
+test('effects are under Animation and keep the settings of an existing project', async ({ page }) => {
+  const savedEffects = await page.evaluate(async () => {
+    const [project] = await window.studioTest.savedProjects();
+    project.settings.effects = { ...project.settings.effects, kenburns: true, kenburnsIntensity: 0.7, blur: 15, particles: true, vignette: true };
+    await window.studioTest.saveRecentProjects('sonceibe-projects-v2:owner', [project]);
+    return project.settings.effects;
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Abrir Prueba Studio', exact: true }).click();
+  const tools = page.getByRole('navigation', { name: 'Herramientas del editor' });
+  await expect(tools.getByRole('button', { name: 'Efectos', exact: true })).toHaveCount(0);
+  await tools.getByRole('button', { name: 'Animación', exact: true }).click();
+  const kenBurns = page.getByRole('switch', { name: 'Efecto Ken Burns', exact: true });
+  await expect(kenBurns).toBeHidden();
+  await page.getByText('Efectos', { exact: true }).click();
+  await expect(kenBurns).toBeChecked();
+  await expect(page.getByRole('slider', { name: 'Intensidad Ken Burns' })).toHaveValue('0.7');
+  await expect(page.getByRole('slider', { name: 'Desenfoque de fondo' })).toHaveValue('15');
+  await expect(page.getByRole('switch', { name: 'Partículas', exact: true })).toBeChecked();
+  const vignette = page.getByRole('switch', { name: 'Viñeta', exact: true });
+  await expect(vignette).toBeChecked();
+  await vignette.click();
+  await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.effects))
+    .toEqual({ ...savedEffects, vignette: false });
+});
+
 test.describe('mobile design sections', () => {
   test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+  test('the mobile Animation section also opens the saved effect controls', async ({ page }) => {
+    await page.getByRole('button', { name: 'Estilo', exact: true }).click();
+    await page.getByText('Animación', { exact: true }).click();
+    await page.getByText('Efectos', { exact: true }).click();
+    await page.getByRole('switch', { name: 'Fugas de luz', exact: true }).click();
+    await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.effects.lightleaks)).toBe(true);
+  });
   test('a prepared style can keep the mobile lyric color', async ({ page }) => {
     await page.getByRole('button', { name: 'Estilo', exact: true }).click();
     const color = page.getByLabel('Color de la letra', { exact: true });

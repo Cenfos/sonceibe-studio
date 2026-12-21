@@ -3,13 +3,22 @@
 import { useStore } from '@/lib/store';
 import { ControlRow, ColorInput, SliderRow, ToggleRow } from './controls';
 
-export function EffectsTab() {
+export function EffectsSection() {
+  return (
+    <details className="rounded-lg border border-border p-3">
+      <summary className="cursor-pointer text-sm font-medium">Efectos</summary>
+      <EffectsControls />
+    </details>
+  );
+}
+
+function EffectsControls() {
   const { currentProject, updateEffects } = useStore();
   if (!currentProject) return null;
   const fx = currentProject.settings.effects;
 
   return (
-    <div className="space-y-5">
+    <div className="mt-4 space-y-5">
       {/* Ken Burns */}
       <div className="space-y-3">
         <ToggleRow

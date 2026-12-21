@@ -34,7 +34,7 @@ interface State {
   currentPage: 'home' | 'studio';
   isExportOpen: boolean;
   isSettingsOpen: boolean;
-  activeTab: 'text' | 'background' | 'style' | 'animation' | 'effects' | 'lyrics';
+  activeTab: 'text' | 'background' | 'style' | 'animation' | 'lyrics';
   isDirty: boolean;
   undoStack: ProjectSettings[];
   redoStack: ProjectSettings[];

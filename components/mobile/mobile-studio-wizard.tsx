@@ -47,6 +47,7 @@ import { MobileOrientationGate } from '@/components/studio/mobile-orientation-ga
 import { MobileExportDialog } from '@/components/mobile/mobile-export-dialog';
 import { SONCEIBE_LOGO_URL, getVisualPreset, visualPresets } from '@/lib/visual-presets';
 import { PhotoTransitionControl } from '@/components/studio/properties/animation-tab';
+import { EffectsSection } from '@/components/studio/properties/effects-section';
 import { ThemePreviewDecoration } from '@/components/studio/properties/visual-preset-picker';
 import { useVisualPresetSelection } from '@/components/studio/properties/use-visual-preset-selection';
 import { SavedTypographyDialog } from '@/components/studio/properties/saved-typography-dialog';
@@ -107,7 +108,6 @@ export function MobileStudioWizard() {
     updateBackground,
     updateText,
     updateAnimation,
-    updateEffects,
     updateExport,
     setLyrics,
     closeProject,
@@ -399,7 +399,10 @@ export function MobileStudioWizard() {
               <MobileTextControls />
               <details className="rounded-lg border border-border p-3">
                 <summary className="cursor-pointer text-sm font-medium">Animación</summary>
-                <div className="mt-4"><PhotoTransitionControl /></div>
+                <div className="mt-4 space-y-4">
+                  <PhotoTransitionControl />
+                  <EffectsSection />
+                </div>
               </details>
               <Button variant="outline" className="w-full" onClick={() => updateSettings(emptyStyle(currentProject.settings))}>Quitar estilo preparado</Button>
                 <Card className="p-5 space-y-4">

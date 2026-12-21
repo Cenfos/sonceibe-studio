@@ -5,9 +5,8 @@ import { useStore } from '@/lib/store';
 import { TextTab } from './text-tab';
 import { FormatSection, StyleSection } from './design-sections';
 import { AnimationTab } from './animation-tab';
-import { EffectsTab } from './effects-tab';
 import { ScrollArea } from '@/components/ui/scroll-area';
-import { Type, Image, Palette, Sparkles, Wand2, FileText, X } from 'lucide-react';
+import { Type, Image, Palette, Sparkles, FileText, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { EditingScope } from '../editing-scope';
@@ -20,11 +19,10 @@ const tabMeta = [
   { id: 'background', label: 'Formato y fotos', icon: Image },
   { id: 'style', label: 'Estilos preparados', icon: Palette },
   { id: 'animation', label: 'Animación', icon: Sparkles },
-  { id: 'effects', label: 'Efectos', icon: Wand2 },
 ] as const;
 
 interface PropertiesPanelProps {
-  onTabSelected?: (tab: 'text' | 'background' | 'style' | 'animation' | 'effects' | 'lyrics') => void;
+  onTabSelected?: (tab: 'text' | 'background' | 'style' | 'animation' | 'lyrics') => void;
   mobileOpen?: boolean;
   onMobileClose?: () => void;
 }
@@ -156,7 +154,6 @@ export function PropertiesPanel({ mobileOpen = false, onMobileClose, onTabSelect
             {activeTab === 'background' && <FormatSection />}
             {activeTab === 'style' && <StyleSection />}
             {activeTab === 'animation' && <AnimationTab />}
-            {activeTab === 'effects' && <EffectsTab />}
           </>}
         </div>
       </ScrollArea>
