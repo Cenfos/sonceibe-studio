@@ -5,6 +5,7 @@ import { prepareWorkspacePickerDirectory } from '@/lib/local-workspace';
 import { openProjectFilePicker } from '@/lib/project/open-project-file';
 import { AccountMenu } from '@/components/account-menu';
 import { studioPath, SONCEIBE_HOME } from '@/lib/studio-paths';
+import { parseLrcLyrics, parseTxtLyrics } from '@/lib/lyrics-utils';
 
 import { Download, ExternalLink, Plus, MoreVertical, Trash2, HardDrive, FolderOpen, Copy, Monitor, Film, FileText, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
@@ -15,7 +16,7 @@ import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { Card } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -28,6 +29,8 @@ import { MAX_RECENT_PROJECTS, hasExternalCopy } from '@/lib/recent-projects';
 import { DeviceProjectLibrary, type DeviceProject } from './device-project-library';
 import { ProjectCard, projectCardDetails, projectGrid } from './project-card';
 import { VideoLibrary } from './video-library';
+
+const PENDING_LYRICS_KEY = 'sonceibe-pending-lyrics-v1';
 
 export interface HomePageProps {
   projectTab: string;
@@ -47,6 +50,52 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
     return () => { cancelled = true; };
   }, [userId]);
   const { projects, openProject, createProject, deleteProject, duplicateProject, importProject, saveProjectFile, externalCopies, trimRecentProjects } = useStore();
+  const [retryLyrics, setRetryLyrics] = useState(false);
+  const lyricsOpening = useRef(false);
+  const lyricsChecked = useRef(false);
+  const openPreparedLyrics = useCallback(async () => {
+    if (lyricsOpening.current) return;
+    lyricsOpening.current = true;
+    let canRetry = false;
+    try {
+      const raw = sessionStorage.getItem(PENDING_LYRICS_KEY);
+      if (!raw) return;
+      const data = JSON.parse(raw);
+      if (typeof data?.title !== 'string' || data.title.length > 160 || typeof data?.text !== 'string'
+        || data.text.length > 200000 || (data.format !== 'txt' && data.format !== 'lrc')) {
+        sessionStorage.removeItem(PENDING_LYRICS_KEY);
+        toast.error('No se pudo leer la letra preparada.');
+        return;
+      }
+      if (data.account && data.account !== userId) {
+        toast.error('Abre Studio con la cuenta desde la que preparaste la letra.');
+        return;
+      }
+      const lyrics = data.format === 'lrc' ? parseLrcLyrics(data.text) : parseTxtLyrics(data.text, 0);
+      if (!lyrics.some(line => line.text.trim())) {
+        sessionStorage.removeItem(PENDING_LYRICS_KEY);
+        toast.error('Añade versos antes de abrir la letra en Studio.');
+        return;
+      }
+      canRetry = true;
+      if (!await createProject(data.title || undefined, lyrics)) {
+        setRetryLyrics(true);
+        return;
+      }
+      sessionStorage.removeItem(PENDING_LYRICS_KEY);
+      toast.success('Letra cargada. Ya puedes añadir el MP3.');
+    } catch {
+      setRetryLyrics(canRetry);
+      toast.error('No se pudo abrir la letra en Studio.');
+    } finally { lyricsOpening.current = false; }
+  }, [createProject, userId]);
+
+  useEffect(() => {
+    if (lyricsChecked.current || new URLSearchParams(location.search).get('desde') !== 'letra') return;
+    lyricsChecked.current = true;
+    void openPreparedLyrics();
+  }, [openPreparedLyrics]);
+
   const [createOpen, setCreateOpen] = useState(false);
   const [projectTitle, setProjectTitle] = useState('');
   const [duplicating, setDuplicating] = useState(false);
@@ -145,6 +194,7 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
             Empieza con una canción, tus fotos o un vídeo del móvil. Añade y sincroniza letras, ajusta el encuadre y mezcla el sonido. Exporta el vídeo completo o un Reel en MP4, en vertical u horizontal.
           </p>
           <div className="mt-6 flex flex-col gap-3 sm:flex-row">
+            {retryLyrics && <Button size="lg" variant="outline" onClick={() => void openPreparedLyrics()}>Reintentar abrir la letra</Button>}
             <Button size="lg" onClick={handleCreateProject} className="gap-2"><Plus className="h-5 w-5" />Nuevo Proyecto</Button>
             <Button size="lg" variant="outline" className="gap-2" disabled={!pickerReady} onClick={openFromDevice}><FolderOpen className="h-5 w-5" />Abrir proyecto .scs</Button>
             <Button size="lg" variant="outline" className="gap-2" asChild><a href={studioPath('/crear-letras.html')} onClick={() => {

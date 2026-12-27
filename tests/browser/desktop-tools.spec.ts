@@ -302,6 +302,68 @@ test('only the confirmed draft is deleted even when several have no title', asyn
   await expect(lyrics).toHaveValue('Letra guardada');
 });
 
+test('new section labels copy to Suno and the saved song opens directly in Studio', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto('/?ui');
+  await page.getByRole('link', { name: 'Crear letras', exact: true }).click();
+  await page.getByLabel('Título', { exact: true }).fill('Cantiga do mar');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const sections = page.getByLabel('Más secciones');
+  await sections.selectOption('Intro');
+  await expect(lyrics).toHaveValue('[Intro]\n');
+  await lyrics.pressSequentially('Medra a luz');
+  await sections.selectOption('Preestribillo');
+  await lyrics.pressSequentially('Chega o vento');
+  await sections.selectOption('Instrumental');
+  await sections.selectOption('Final');
+  await lyrics.pressSequentially('Volve o mar');
+  const original = '[Intro]\nMedra a luz\n\n[Preestribillo]\nChega o vento\n\n[Instrumental]\n[Final]\nVolve o mar';
+  await expect(lyrics).toHaveValue(original);
+
+  await page.getByRole('button', { name: 'Copiar para Suno', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Letra copiada para Suno');
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.replace(/\r\n/g, '\n')).toBe(
+    original.replace('[Preestribillo]', '[Pre-Chorus]').replace('[Final]', '[Outro]'),
+  );
+  await expect(lyrics).toHaveValue(original);
+
+  await page.getByRole('button', { name: 'Abrir en Studio', exact: true }).click();
+  const confirm = page.getByRole('dialog', { name: '¿Guardar los cambios?' });
+  await confirm.getByLabel('Nombre para guardar').fill('Cantiga do mar · versión final');
+  await confirm.getByRole('button', { name: 'Guardar y continuar' }).click();
+  await expect(page.locator('.studio-project-title')).toHaveText('Cantiga do mar · versión final');
+  const projects = await page.evaluate(() => window.studioTest.savedProjects());
+  expect(projects).toHaveLength(1);
+  expect(projects[0].settings.lyrics.map(line => line.text).filter(Boolean)).toEqual([
+    'Medra a luz', 'Chega o vento', 'Volve o mar',
+  ]);
+  expect(await page.evaluate(() => sessionStorage.getItem('sonceibe-pending-lyrics-v1'))).toBeNull();
+});
+
+test('Suno receives plain lyrics from LRC while Studio preserves the timestamps', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sonceibe-lyrics-account', 'owner');
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Unavailable')) } });
+  });
+  await page.goto('/studio/crear-letras.html');
+  await page.locator('#file').setInputFiles({
+    name: 'A mariña.lrc',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('[ti:A mariña]\n[Estrofa 1]\n[00:02.30]Medra a luz\n[Estribillo]\n[00:05.00]Volve o mar\n[Puente]'),
+  });
+  await page.getByRole('button', { name: 'Copiar para Suno', exact: true }).click();
+  const copy = page.getByRole('dialog', { name: 'Copiar para Suno' });
+  await expect(copy.getByLabel('Letra para copiar')).toHaveValue('[Verse 1]\nMedra a luz\n[Chorus]\nVolve o mar\n[Bridge]');
+  await copy.getByRole('button', { name: 'Cerrar' }).click();
+  await page.getByRole('button', { name: 'Abrir en Studio', exact: true }).click();
+  await expect(page.locator('.studio-project-title')).toHaveText('A mariña');
+  const projects = await page.evaluate(() => window.studioTest.savedProjects());
+  expect(projects[0].settings.lyrics.filter(line => line.text).map(line => [line.start, line.text])).toEqual([
+    [2.3, 'Medra a luz'], [5, 'Volve o mar'],
+  ]);
+});
+
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.evaluate(() => window.studioTest.seed());

@@ -12,6 +12,9 @@ const layoutKey = 'sonceibe-lyrics-columns';
 const fileInput = document.getElementById('file');
 const statusMessage = document.getElementById('status');
 const saveButton = document.getElementById('save');
+const openStudioButton = document.getElementById('open-studio');
+const copySunoButton = document.getElementById('copy-suno');
+const extraSection = document.getElementById('extra-section');
 const chorusButton = document.getElementById('insert-chorus');
 const editChorusButton = document.getElementById('edit-chorus');
 const chorusDialog = document.getElementById('chorus-dialog');
@@ -42,6 +45,7 @@ try {
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
   document.getElementById('back').hidden = true;
+  openStudioButton.hidden = true;
 }
 
 let storageScope = 'windows';
@@ -112,6 +116,7 @@ function clearRecovery(draftId) {
 function rememberDrafts() {
   const dirty = hasChanges();
   deleteDraftButton.disabled = !dirty && !savedVersion();
+  openStudioButton.disabled = copySunoButton.disabled = !current.text.trim();
   if (!storageScope) {
     statusMessage.textContent = dirty ? 'Cambios pendientes. Puedes guardar una copia en el dispositivo.' : '';
     return;
@@ -381,8 +386,66 @@ function openSaveDialog(action = null) {
 function leaveDraft(action) {
   if (saving || saveDialog.open || deleteDialog.open) return;
   if (hasChanges()) openSaveDialog(action);
-  else action();
+  else action(current);
 }
+
+function openLyricsInStudio(draft) {
+  const destination = new URL(document.getElementById('back').href);
+  destination.searchParams.set('desde', 'letra');
+  try {
+    sessionStorage.setItem('sonceibe-pending-lyrics-v1', JSON.stringify({
+      account: storageScope,
+      title: draft.name.trim().slice(0, 160),
+      text: draft.text,
+      format: draft.format,
+    }));
+  } catch {
+    statusMessage.textContent = 'No se pudo preparar la letra. Puedes guardarla como archivo e importarla en Studio.';
+    return;
+  }
+  allowUnload = true;
+  location.assign(destination.href);
+}
+
+openStudioButton.addEventListener('click', () => {
+  if (current.text.length > 200000) {
+    statusMessage.textContent = 'La letra es demasiado larga para abrirla directamente. Guárdala como archivo para importarla.';
+    return;
+  }
+  leaveDraft(openLyricsInStudio);
+});
+
+const sunoSections = new Map([
+  ['intro', 'Intro'], ['estrofa', 'Verse'], ['preestribillo', 'Pre-Chorus'],
+  ['estribillo', 'Chorus'], ['puente', 'Bridge'], ['instrumental', 'Instrumental'], ['final', 'Outro'],
+]);
+
+function lyricsForSuno(draft) {
+  let lines = draft.text.replace(/\r\n?/g, '\n').split('\n');
+  if (draft.format === 'lrc') {
+    lines = lines.filter(line => !/^\s*\[(?:ti|ar|al|by|offset|length|re|ve):[^\]]*\]\s*$/i.test(line))
+      .map(line => line.replace(/^[ \t]*(?:\[\d+:\d+(?:[.:]\d+)?\][ \t]*)+/, ''));
+  }
+  return lines.map(line => {
+    const marker = line.match(/^([ \t]*)\[([^\]]+?)([ \t]+\d+)?\]([ \t]*)$/);
+    const label = marker && sunoSections.get(marker[2].toLowerCase());
+    return label ? `${marker[1]}[${label}${marker[3] ?? ''}]${marker[4]}` : line;
+  }).join('\n');
+}
+
+copySunoButton.addEventListener('click', async () => {
+  const text = lyricsForSuno(current);
+  try {
+    await navigator.clipboard.writeText(text);
+    statusMessage.textContent = 'Letra copiada para Suno';
+  } catch {
+    const dialog = document.getElementById('suno-copy-dialog');
+    const field = document.getElementById('suno-text');
+    field.value = text;
+    if (!dialog.open) dialog.showModal();
+    field.select();
+  }
+});
 
 draftsPicker.addEventListener('change', () => {
   const draft = drafts.find(item => item.id === draftsPicker.value);
@@ -466,7 +529,7 @@ discardButton.addEventListener('click', () => {
   const action = nextAction;
   clearRecovery(current.id);
   saveDialog.close();
-  action();
+  action(current);
 });
 saveForm.addEventListener('submit', async event => {
   event.preventDefault();
@@ -491,7 +554,7 @@ saveForm.addEventListener('submit', async event => {
     keepDraft(draft, toDevice);
     clearRecovery(current.id);
     saveDialog.close();
-    if (action) action();
+    if (action) action(draft);
     else {
       selectDraft(draft);
       statusMessage.textContent = deviceStatus;
@@ -523,6 +586,10 @@ function insertChorus(text) {
 document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
   insertSection(`[${button.dataset.section}]`);
 }));
+extraSection.addEventListener('change', () => {
+  if (extraSection.value) insertSection(`[${extraSection.value}]`);
+  extraSection.value = '';
+});
 
 chorusButton.addEventListener('click', () => {
   const chorus = getChorus();

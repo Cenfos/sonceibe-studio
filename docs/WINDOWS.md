@@ -11,6 +11,8 @@ Al escribir en varias columnas, el texto sigue en la siguiente cuando se llena u
 
 Para borrar una canción de **Tus borradores**, ábrela y pulsa **Eliminar borrador**. Revisa el nombre y confirma con **Eliminar**.
 
+En el editor web, **Abrir en Studio** crea un proyecto con el título y los versos de la canción. Si abriste un LRC, Studio conserva sus marcas de tiempo. **Más secciones** incluye Intro, Preestribillo, Instrumental y Final. **Copiar para Suno** prepara una versión con etiquetas como `[Verse]`, `[Chorus]` y `[Outro]` para pegarla en el campo de letras de Suno.
+
 ## Compilar
 
 Instalar Rust estable MSVC, herramientas C++ de Visual Studio y WebView2. Instalar CLI con `cargo install tauri-cli --version "^2" --locked`.
