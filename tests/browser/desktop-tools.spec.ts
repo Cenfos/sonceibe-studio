@@ -24,7 +24,7 @@ test('the Windows home offers an update action and opens an editor that saves ly
   await expect(lyrics).toHaveValue('[Estrofa]\nO mar volve cantar');
   await page.context().setOffline(true);
   const downloadReady = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Guardar en el PC', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Cantiga de proba.txt');
   expect(await readFile(await download.path(), 'utf8')).toBe('[Estrofa]\nO mar volve cantar');
@@ -33,6 +33,57 @@ test('the Windows home offers an update action and opens an editor that saves ly
   await expect(lyrics).toHaveValue('[00:02.30]Letra sincronizada');
   await page.getByLabel('Abrir un borrador').selectOption({ label: 'Cantiga de proba' });
   await expect(lyrics).toHaveValue('[Estrofa]\nO mar volve cantar');
+});
+
+test('editable lyric columns use the desktop width and keep one complete lyric on mobile', async ({ page }) => {
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sonceibe-lyrics-account', 'column-test');
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
+  });
+  await page.goto('/studio/crear-letras.html');
+
+  const first = page.getByLabel('Letra', { exact: true });
+  const second = page.getByLabel('Columna 2', { exact: true });
+  const third = page.getByLabel('Columna 3', { exact: true });
+  const view = page.getByLabel('Vista', { exact: true });
+  await expect(view).toHaveValue('2');
+  await expect(second).toBeVisible();
+  await expect(third).toBeHidden();
+  const workspace = await page.locator('.workspace').boundingBox();
+  expect(workspace?.width).toBeGreaterThan(1300);
+
+  await view.selectOption('3');
+  await page.locator('#file').setInputFiles({
+    name: 'Mariña.lrc',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:03.00]Terceira liña'),
+  });
+  await expect(first).toHaveValue('[00:01.00]Primeira liña');
+  await expect(second).toHaveValue('[00:02.00]Segunda liña');
+  await expect(third).toHaveValue('[00:03.00]Terceira liña');
+  const [left, middle, right] = await Promise.all([first.boundingBox(), second.boundingBox(), third.boundingBox()]);
+  expect(left!.x + left!.width).toBeLessThan(middle!.x);
+  expect(middle!.x + middle!.width).toBeLessThan(right!.x);
+  expect(right!.y).toBe(left!.y);
+
+  await second.fill('[00:02.00]Segunda liña\n[00:02.50]Mariña');
+  await page.reload();
+  await expect(view).toHaveValue('3');
+  await expect(second).toHaveValue('[00:02.00]Segunda liña\n[00:02.50]Mariña');
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(view).toBeHidden();
+  await expect(second).toBeHidden();
+  await expect(third).toBeHidden();
+  const fullLyric = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:02.50]Mariña\n[00:03.00]Terceira liña';
+  await expect(first).toHaveValue(fullLyric);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+
+  const downloadReady = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
+  const download = await downloadReady;
+  expect(download.suggestedFilename()).toBe('Mariña.lrc');
+  expect(await readFile(await download.path(), 'utf8')).toBe(fullLyric);
 });
 
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {

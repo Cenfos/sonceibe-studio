@@ -5,7 +5,7 @@ La aplicación Tauri 2 abre Studio en WebView2 y conserva su propia sesión. **A
 ## Vídeos y letras en el PC
 
 - **Vídeos guardados** reúne las exportaciones nuevas de escritorio y los archivos de la carpeta que elijas. Puedes reproducirlos y abrir el proyecto original desde una exportación. Los vídeos que sólo están en una carpeta se pueden abrir como material de un proyecto nuevo. Guarda el `.scs` y conecta una carpeta de trabajo para conservar copias editables fuera de la lista de recientes.
-- **Crear letras** abre un editor con borradores locales, secciones de canción y guardado de archivos TXT o LRC. El botón **Guardar en el PC** abre el selector de archivos cuando está disponible. Los LRC que abras conservan sus marcas de tiempo. El instalador añade **SonCeibe - Crear letras** al menú Inicio de Windows. También se puede abrir sin conexión desde el menú **Studio → Crear letras sin conexión**. Sus borradores se pueden mover entre el PC y la web como archivos.
+- **Crear letras** abre un editor con borradores locales, secciones de canción y guardado de archivos TXT o LRC. En pantallas amplias, el selector **Vista** permite escribir la letra en una, dos o tres columnas. El botón **Guardar en el Dispositivo** abre el selector de archivos cuando está disponible. Los LRC que abras conservan sus marcas de tiempo. El instalador añade **SonCeibe - Crear letras** al menú Inicio de Windows. También se puede abrir sin conexión desde el menú **Studio → Crear letras sin conexión**. Sus borradores se pueden mover entre el PC y la web como archivos.
 
 ## Compilar
 

@@ -1,9 +1,19 @@
 const draftsPicker = document.getElementById('drafts');
 const title = document.getElementById('title');
-const lyrics = document.getElementById('lyrics');
+const lyricColumns = document.getElementById('lyric-columns');
+const lyricFields = Array.from(lyricColumns.querySelectorAll('textarea'));
+const layoutControl = document.getElementById('layout-control');
+const columnCount = document.getElementById('column-count');
+const wideEditor = window.matchMedia('(min-width: 62rem)');
+const layoutKey = 'sonceibe-lyrics-columns';
 const fileInput = document.getElementById('file');
 const statusMessage = document.getElementById('status');
 const saveButton = document.getElementById('save');
+
+try {
+  const savedCount = sessionStorage.getItem(layoutKey);
+  if (['1', '2', '3'].includes(savedCount)) columnCount.value = savedCount;
+} catch { /* The column selector works without browser storage. */ }
 
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
@@ -39,6 +49,7 @@ function readDrafts() {
 let drafts = readDrafts();
 let current = drafts[0];
 let saving = false;
+let activeLyricField = lyricFields[0];
 try { current = drafts.find(draft => draft.id === localStorage.getItem(selectedKey)) || current; } catch { /* The editor can still save a file. */ }
 if (!current) {
   current = newDraft();
@@ -47,14 +58,14 @@ if (!current) {
 
 function rememberDrafts() {
   if (!storageScope) {
-    statusMessage.textContent = 'Guarda tu letra en el PC. Abre el editor desde Studio para conservar borradores.';
+    statusMessage.textContent = 'Guarda tu letra en el dispositivo. Abre el editor desde Studio para conservar borradores.';
     return;
   }
   try {
     localStorage.setItem(`${draftsPrefix}${current.id}`, JSON.stringify(current));
     localStorage.setItem(selectedKey, current.id);
     statusMessage.textContent = 'Borrador guardado en este dispositivo';
-  } catch { statusMessage.textContent = 'El borrador no pudo guardarse automáticamente. Guarda una copia en el PC.'; }
+  } catch { statusMessage.textContent = 'El borrador no pudo guardarse automáticamente. Guarda una copia en el dispositivo.'; }
 }
 
 function renderDrafts() {
@@ -62,24 +73,66 @@ function renderDrafts() {
   draftsPicker.value = current.id;
 }
 
+function renderLyrics() {
+  const count = wideEditor.matches ? Number(columnCount.value) : 1;
+  const lines = current.text.replace(/\r\n?/g, '\n').split('\n');
+  const lastWrittenLine = lines.findLastIndex(line => line.length > 0);
+  const savedCuts = current.columnCuts;
+  const hasSavedCuts = Array.isArray(savedCuts) && savedCuts.length === count - 1
+    && savedCuts.every((cut, index) => Number.isInteger(cut) && cut >= (savedCuts[index - 1] ?? 0) && cut <= lines.length);
+  const cuts = hasSavedCuts ? savedCuts : Array.from({ length: count - 1 }, (_, index) => {
+    const cut = Math.ceil((index + 1) * (lastWrittenLine + 1) / count);
+    return cut <= lastWrittenLine ? cut : lines.length;
+  });
+  const ends = [...cuts, lines.length];
+
+  if (lyricFields.indexOf(activeLyricField) >= count) {
+    if (document.activeElement === activeLyricField) lyricFields[0].focus();
+    activeLyricField = lyricFields[0];
+  }
+  lyricColumns.dataset.columns = count;
+  layoutControl.hidden = !wideEditor.matches;
+  lyricFields.forEach((field, index) => {
+    field.parentElement.hidden = index >= count;
+    field.value = index < count ? lines.slice(ends[index - 1] ?? 0, ends[index]).join('\n') : '';
+  });
+}
+
 function selectDraft(draft) {
   current = draft;
   title.value = draft.name;
-  lyrics.value = draft.text;
+  activeLyricField = lyricFields[0];
+  renderLyrics();
   renderDrafts();
   saveButton.disabled = saving || !draft.text.trim();
   rememberDrafts();
 }
 
-function recordEdits() {
+function recordTitle() {
   current.name = title.value;
-  current.text = lyrics.value;
   draftsPicker.selectedOptions[0].text = current.name.trim() || 'Sin título';
+  rememberDrafts();
+}
+
+function recordLyrics() {
+  const parts = lyricFields.slice(0, Number(lyricColumns.dataset.columns)).map(field => field.value);
+  const last = parts.findLastIndex(part => part.length > 0);
+  current.text = parts.slice(0, last + 1).join('\n');
+  // Keep the draft as one text file and remember the visible line breaks between its columns.
+  if (parts.length > 1) {
+    let lines = 0;
+    current.columnCuts = parts.slice(0, -1).map((part, index) => {
+      if (index <= last) lines += part.split('\n').length;
+      return lines;
+    });
+  } else {
+    delete current.columnCuts;
+  }
   saveButton.disabled = saving || !current.text.trim();
   rememberDrafts();
 }
 
-async function saveToComputer() {
+async function saveToDevice() {
   if (!current.text.trim() || saving) return;
   const name = current.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim().replace(/\.+$/, '') || 'letra';
   const filename = `${name.slice(0, 120)}.${current.format}`;
@@ -97,7 +150,7 @@ async function saveToComputer() {
         const writer = await handle.createWritable();
         try { await writer.write(blob); await writer.close(); }
         catch (error) { await writer.abort().catch(() => {}); throw error; }
-        statusMessage.textContent = `Guardado en el PC · ${handle.name}`;
+        statusMessage.textContent = `Guardado en el dispositivo · ${handle.name}`;
         return;
       } catch (error) {
         if (error.name === 'AbortError') return;
@@ -144,20 +197,29 @@ fileInput.addEventListener('change', async () => {
 });
 
 document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
+  const lyrics = activeLyricField;
   const start = lyrics.selectionStart;
   const before = start > 0 && !lyrics.value.slice(0, start).endsWith('\n') ? '\n\n' : '';
   lyrics.setRangeText(`${before}[${button.dataset.section}]\n`, start, lyrics.selectionEnd, 'end');
   lyrics.focus();
-  recordEdits();
+  recordLyrics();
 }));
 
-lyrics.addEventListener('input', recordEdits);
-title.addEventListener('input', recordEdits);
-saveButton.addEventListener('click', saveToComputer);
+lyricFields.forEach(field => {
+  field.addEventListener('focus', () => { activeLyricField = field; });
+  field.addEventListener('input', recordLyrics);
+});
+columnCount.addEventListener('change', () => {
+  try { sessionStorage.setItem(layoutKey, columnCount.value); } catch { /* The selection still applies to this page. */ }
+  renderLyrics();
+});
+wideEditor.addEventListener('change', renderLyrics);
+title.addEventListener('input', recordTitle);
+saveButton.addEventListener('click', saveToDevice);
 window.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    void saveToComputer();
+    void saveToDevice();
   }
 });
 
