@@ -23,6 +23,7 @@
         <h2>Tus borradores</h2>
         <label for="drafts">Abrir un borrador</label>
         <select id="drafts"></select>
+        <button id="delete-draft" class="danger" type="button" aria-haspopup="dialog" disabled>Eliminar borrador</button>
         <button id="new-draft" type="button">Nuevo borrador</button>
         <button id="open-file" type="button">Abrir TXT o LRC</button>
         <input id="file" type="file" accept=".txt,.lrc,text/plain" hidden>
@@ -88,13 +89,24 @@
       </div>
     </form>
   </dialog>
+  <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
+    <form id="delete-form" method="dialog">
+      <h2 id="delete-heading">¿Eliminar el borrador?</h2>
+      <p id="delete-description"></p>
+      <p id="delete-error" class="dialog-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-delete" type="button" autofocus>Cancelar</button>
+        <button type="submit" class="primary danger">Eliminar</button>
+      </div>
+    </form>
+  </dialog>
   <dialog id="save-dialog" aria-labelledby="save-heading" aria-describedby="save-description">
     <form id="save-form" method="dialog">
       <h2 id="save-heading">¿Guardar los cambios?</h2>
       <p id="save-description"></p>
       <label for="save-name">Nombre para guardar</label>
       <input id="save-name" type="text" required autofocus>
-      <p id="save-error" role="alert" hidden></p>
+      <p id="save-error" class="dialog-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="cancel-save" type="button">Cancelar</button>
         <button id="discard-changes" type="button">No guardar</button>

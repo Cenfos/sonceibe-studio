@@ -259,6 +259,49 @@ test('leaving a changed song can cancel, save under a new name, or discard the e
   await expect(lyrics).toHaveValue('Versión revisada');
 });
 
+test('only the confirmed draft is deleted even when several have no title', async ({ page }) => {
+  await page.addInitScript(() => {
+    const account = 'deletion-test';
+    if (sessionStorage.getItem('sonceibe-lyrics-account') === account) return;
+    sessionStorage.setItem('sonceibe-lyrics-account', account);
+    for (const draft of [
+      { id: 'keep-test', name: '', text: 'Primera prueba' },
+      { id: 'delete-test', name: '', text: 'Segunda prueba' },
+      { id: 'keep-song', name: 'Canción para guardar', text: 'Letra guardada' },
+    ]) {
+      localStorage.setItem(`sonceibe-lyrics-draft-v1:${account}:${draft.id}`, JSON.stringify({ ...draft, format: 'txt' }));
+    }
+  });
+  await page.goto('/studio/crear-letras.html');
+
+  const drafts = page.getByLabel('Abrir un borrador');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const remove = page.getByRole('button', { name: 'Eliminar borrador', exact: true });
+  const confirmation = page.getByRole('dialog', { name: '¿Eliminar el borrador?' });
+  await drafts.selectOption('delete-test');
+  await remove.click();
+  await expect(confirmation).toContainText('«Sin título»');
+  const cancel = confirmation.getByRole('button', { name: 'Cancelar', exact: true });
+  await expect(cancel).toBeFocused();
+  await cancel.click();
+  await expect(drafts).toHaveValue('delete-test');
+  await expect(lyrics).toHaveValue('Segunda prueba');
+
+  await lyrics.fill('Cambios en la prueba');
+  await remove.click();
+  await expect(confirmation).toContainText('También se eliminarán sus cambios pendientes');
+  await confirmation.getByRole('button', { name: 'Eliminar', exact: true }).click();
+  await expect(page.getByRole('status')).toHaveText('Borrador eliminado');
+  await expect(drafts.locator('option[value="delete-test"]')).toHaveCount(0);
+
+  await page.reload();
+  await expect(drafts.locator('option[value="delete-test"]')).toHaveCount(0);
+  await drafts.selectOption('keep-test');
+  await expect(lyrics).toHaveValue('Primera prueba');
+  await drafts.selectOption('keep-song');
+  await expect(lyrics).toHaveValue('Letra guardada');
+});
+
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {
   await page.goto('/');
   await page.evaluate(() => window.studioTest.seed());

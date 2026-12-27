@@ -9,6 +9,8 @@ La aplicación Tauri 2 abre Studio en WebView2 y conserva su propia sesión. **A
 
 Al escribir en varias columnas, el texto sigue en la siguiente cuando se llena una. Al pegar una letra, se reparte entre las columnas de la vista. Al salir de un borrador con cambios, puedes guardarlo, descartar los cambios o seguir editándolo. Guarda con otro nombre para crear una copia en **Tus borradores** y usa **Guardar en el Dispositivo** para guardar un archivo con el nombre que elijas.
 
+Para borrar una canción de **Tus borradores**, ábrela y pulsa **Eliminar borrador**. Revisa el nombre y confirma con **Eliminar**.
+
 ## Compilar
 
 Instalar Rust estable MSVC, herramientas C++ de Visual Studio y WebView2. Instalar CLI con `cargo install tauri-cli --version "^2" --locked`.

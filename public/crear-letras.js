@@ -25,6 +25,9 @@ const saveName = document.getElementById('save-name');
 const saveError = document.getElementById('save-error');
 const discardButton = document.getElementById('discard-changes');
 const confirmSave = document.getElementById('confirm-save');
+const deleteDraftButton = document.getElementById('delete-draft');
+const deleteDialog = document.getElementById('delete-dialog');
+const deleteError = document.getElementById('delete-error');
 const meter = document.createElement('textarea');
 meter.className = 'lyric-measure';
 meter.tabIndex = -1;
@@ -108,6 +111,7 @@ function clearRecovery(draftId) {
 
 function rememberDrafts() {
   const dirty = hasChanges();
+  deleteDraftButton.disabled = !dirty && !savedVersion();
   if (!storageScope) {
     statusMessage.textContent = dirty ? 'Cambios pendientes. Puedes guardar una copia en el dispositivo.' : '';
     return;
@@ -360,7 +364,7 @@ function keepDraft(draft, hasDeviceCopy = false) {
 }
 
 function openSaveDialog(action = null) {
-  if (saving || saveDialog.open) return;
+  if (saving || saveDialog.open || deleteDialog.open) return;
   nextAction = action;
   document.getElementById('save-heading').textContent = action ? '¿Guardar los cambios?' : 'Guardar en el Dispositivo';
   document.getElementById('save-description').textContent = action && storageScope
@@ -375,7 +379,7 @@ function openSaveDialog(action = null) {
 }
 
 function leaveDraft(action) {
-  if (saving || saveDialog.open) return;
+  if (saving || saveDialog.open || deleteDialog.open) return;
   if (hasChanges()) openSaveDialog(action);
   else action();
 }
@@ -384,6 +388,37 @@ draftsPicker.addEventListener('change', () => {
   const draft = drafts.find(item => item.id === draftsPicker.value);
   draftsPicker.value = current.id;
   if (draft && draft.id !== current.id) leaveDraft(() => selectDraft(draft));
+});
+
+deleteDraftButton.addEventListener('click', () => {
+  const name = (savedVersion()?.name ?? current.name).trim() || 'Sin título';
+  const pending = hasChanges() ? ' También se eliminarán sus cambios pendientes.' : '';
+  document.getElementById('delete-description').textContent = `Se eliminará «${name}» de Tus borradores.${pending}`;
+  deleteError.hidden = true;
+  deleteDialog.showModal();
+});
+
+document.getElementById('cancel-delete').addEventListener('click', () => deleteDialog.close());
+document.getElementById('delete-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const { id } = current;
+  const index = drafts.findIndex(draft => draft.id === id);
+  try {
+    if (storageScope) {
+      localStorage.removeItem(recoveryPrefix + id);
+      if (index >= 0) localStorage.removeItem(draftsPrefix + id);
+    }
+  } catch {
+    deleteError.textContent = 'No se pudo eliminar el borrador. Puedes volver a intentarlo.';
+    deleteError.hidden = false;
+    return;
+  }
+  if (index >= 0) drafts.splice(index, 1);
+  deleteDialog.close();
+  selectDraft(drafts[index] ?? drafts[index - 1] ?? drafts[0] ?? newDraft());
+  statusMessage.textContent = 'Borrador eliminado';
+  if (drafts.length) draftsPicker.focus();
+  else title.focus();
 });
 
 document.getElementById('new-draft').addEventListener('click', () => leaveDraft(() => {

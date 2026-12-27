@@ -9,6 +9,7 @@
   --muted: #a4afbf;
   --accent: #73d6f7;
   --accent-border: #2f586e;
+  --danger: #ffafb9;
 }
 
 * { box-sizing: border-box; }
@@ -112,6 +113,10 @@ footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 #status { margin: 0; color: var(--muted); font-size: .875rem; }
 .primary { margin-left: auto; background: var(--accent); color: #101c27; font-weight: 700; }
 .primary:hover:enabled { background: #9ee5fd; }
+.danger { color: var(--danger); border-color: #704650; }
+.danger:hover:enabled { border-color: var(--danger); }
+.primary.danger { background: var(--danger); color: #28151a; }
+.primary.danger:hover:enabled { background: #ffcad0; }
 
 dialog {
   width: min(32rem, calc(100% - 32px));
@@ -124,10 +129,9 @@ dialog {
 }
 
 dialog::backdrop { background: rgb(5 8 14 / .76); }
-#chorus-form, #save-form { display: grid; gap: 10px; }
-#save-description, #save-error { margin: 0; font-size: .875rem; }
-#save-description { color: var(--muted); }
-#save-error { color: #ffaaa9; }
+dialog form { display: grid; gap: 10px; }
+dialog p { margin: 0; color: var(--muted); font-size: .875rem; }
+.dialog-error { color: var(--danger); }
 #chorus-text { min-height: 7rem; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 
