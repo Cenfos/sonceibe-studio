@@ -6,6 +6,18 @@ const editorControls = document.getElementById('editor-controls');
 const saveControls = document.getElementById('save-controls');
 const lyricColumns = document.getElementById('lyric-columns');
 const lyricFields = Array.from(lyricColumns.querySelectorAll('textarea'));
+const lyricViews = lyricFields.map(field => {
+  const column = field.parentElement;
+  const input = document.createElement('div');
+  input.className = 'lyric-input';
+  const highlight = document.createElement('div');
+  highlight.className = 'lyric-highlight';
+  highlight.setAttribute('aria-hidden', 'true');
+  highlight.hidden = true;
+  field.before(input);
+  input.append(field, highlight);
+  return { column, field, highlight, highlightedText: '' };
+});
 const layoutControl = document.getElementById('layout-control');
 const columnCount = document.getElementById('column-count');
 const wideEditor = window.matchMedia('(min-width: 62rem)');
@@ -35,7 +47,7 @@ const meter = document.createElement('textarea');
 meter.className = 'lyric-measure';
 meter.tabIndex = -1;
 meter.setAttribute('aria-hidden', 'true');
-lyricFields[0].parentElement.append(meter);
+lyricViews[0].column.append(meter);
 
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
@@ -81,6 +93,9 @@ let nextAction = null;
 let allowUnload = false;
 let activeLyricField = lyricFields[0];
 let parts = [];
+const undoLyrics = [];
+const redoLyrics = [];
+let lastLyricEdit;
 try {
   if (storageScope) {
     const selected = sessionStorage.getItem(selectedKey) ?? localStorage.getItem(selectedKey);
@@ -195,13 +210,52 @@ function columnCountVisible() {
   return Number(lyricColumns.dataset.columns);
 }
 
+function alignLyricHighlight({ field, highlight }) {
+  if (highlight.hidden) return;
+  highlight.style.width = `${field.clientWidth}px`;
+  highlight.style.height = `${field.clientHeight}px`;
+  highlight.scrollTop = field.scrollTop;
+  highlight.scrollLeft = field.scrollLeft;
+}
+
+function updateLyricHighlight(view) {
+  const { field, highlight } = view;
+  const text = field.value;
+  if (view.highlightedText !== text) {
+    view.highlightedText = text;
+    const tags = [...text.matchAll(/\[(?:Intro|Estrofa|Verse|Preestribillo|Pre-Chorus|Estribillo|Chorus|Puente|Bridge|Instrumental|Final|Outro)(?:[ \t]+\d+)?\]/gi)];
+    highlight.hidden = tags.length === 0;
+    field.classList.toggle('has-lyric-tags', !highlight.hidden);
+    if (highlight.hidden) {
+      highlight.replaceChildren();
+    } else {
+      const painted = document.createDocumentFragment();
+      let start = 0;
+      for (const tag of tags) {
+        painted.append(text.slice(start, tag.index));
+        const label = document.createElement('span');
+        label.className = 'lyric-tag';
+        label.textContent = tag[0];
+        painted.append(label);
+        start = tag.index + tag[0].length;
+      }
+      // Textareas reserve a row after a trailing line break.
+      painted.append(text.slice(start) + (text.endsWith('\n') ? '\u200b' : ''));
+      highlight.replaceChildren(painted);
+    }
+  }
+  alignLyricHighlight(view);
+}
+
 function setColumns(nextParts, caret) {
   parts = nextParts;
   const count = columnCountVisible();
-  lyricFields.forEach((field, index) => {
-    field.parentElement.hidden = index >= count;
+  lyricViews.forEach((view, index) => {
+    const { column, field } = view;
+    column.hidden = index >= count;
     const value = nextParts[index]?.text ?? '';
     if (field.value !== value) field.value = value;
+    updateLyricHighlight(view);
   });
   if (!caret) return;
   let start = 0;
@@ -221,6 +275,40 @@ function getCaret(field = activeLyricField) {
   const index = lyricFields.indexOf(field);
   const start = parts.slice(0, index).reduce((offset, part) => offset + part.text.length + part.separator.length, 0);
   return { offset: start + field.selectionStart, end: start + field.selectionEnd, direction: field.selectionDirection };
+}
+
+function lyricSnapshot(caret = getCaret()) {
+  return { text: current.text, parts, count: columnCountVisible(), caret };
+}
+
+function rememberLyricEdit(before, caret, inputType) {
+  if (before.text === current.text) return;
+  const now = performance.now();
+  const canGroup = ['insertText', 'deleteContentBackward', 'deleteContentForward'].includes(inputType)
+    && before.caret.offset === before.caret.end;
+  if (!canGroup || lastLyricEdit?.inputType !== inputType || lastLyricEdit.offset !== before.caret.offset
+    || now - lastLyricEdit.time > 600) {
+    undoLyrics.push(before);
+    if (undoLyrics.length > 80) undoLyrics.shift();
+  }
+  lastLyricEdit = canGroup ? { inputType, offset: caret.offset, time: now } : null;
+  redoLyrics.length = 0;
+}
+
+function moveLyricHistory(direction, field) {
+  const undoing = direction === 'undo';
+  const entry = (undoing ? undoLyrics : redoLyrics).pop();
+  if (!entry) {
+    setColumns(parts, getCaret(field));
+    return;
+  }
+  (undoing ? redoLyrics : undoLyrics).push(lyricSnapshot(getCaret(field)));
+  lastLyricEdit = null;
+  current.text = entry.text;
+  const text = entry.text.replace(/\r\n?/g, '\n');
+  setColumns(entry.count === columnCountVisible() ? entry.parts : [{ text, separator: '' }], entry.caret);
+  fitOverflow(text, entry.caret);
+  rememberLyricChanges();
 }
 
 function hasOverflow() {
@@ -286,6 +374,10 @@ function renderLyrics(caret) {
 
 function selectDraft(draft) {
   if (chorusDialog.open) chorusDialog.close();
+  if (current?.id !== draft.id) {
+    undoLyrics.length = redoLyrics.length = 0;
+    lastLyricEdit = null;
+  }
   current = { ...draft };
   title.value = draft.name;
   activeLyricField = lyricFields[0];
@@ -302,7 +394,7 @@ function recordTitle() {
   rememberDrafts();
 }
 
-function recordLyrics(field, reflow = false) {
+function recordLyrics(field, inputType, before = lyricSnapshot(getCaret(field))) {
   const count = columnCountVisible();
   const index = lyricFields.indexOf(field);
   const previous = parts[index]?.text ?? '';
@@ -322,9 +414,19 @@ function recordLyrics(field, reflow = false) {
   }));
   current.text = parts.map(part => part.text + part.separator).join('');
   const caret = getCaret(field);
-  delete current.columnCuts;
+  rememberLyricEdit(before, caret, inputType);
+  const reflow = ['insertFromPaste', 'insertFromDrop'].includes(inputType);
   if ((reflow || pullsTextForward) && count > 1) setColumns(fitColumns(current.text), caret);
-  else fitOverflow(current.text, caret);
+  else {
+    updateLyricHighlight(lyricViews[index]);
+    fitOverflow(current.text, caret);
+  }
+  rememberLyricChanges();
+}
+
+function rememberLyricChanges() {
+  const count = columnCountVisible();
+  delete current.columnCuts;
   if (count > 1) {
     current.columnLayout = { count, cuts: parts.slice(0, -1).map(part => [part.text.length, part.separator]) };
   } else {
@@ -583,11 +685,12 @@ saveForm.addEventListener('submit', async event => {
 
 function insertSection(text) {
   const lyrics = activeLyricField;
+  const snapshot = lyricSnapshot(getCaret(lyrics));
   const start = lyrics.selectionStart;
   const before = start > 0 && !lyrics.value.slice(0, start).endsWith('\n') ? '\n\n' : '';
   lyrics.setRangeText(`${before}${text}\n`, start, lyrics.selectionEnd, 'end');
   lyrics.focus();
-  recordLyrics(lyrics);
+  recordLyrics(lyrics, 'insertSection', snapshot);
 }
 
 function insertChorus(text) {
@@ -622,12 +725,47 @@ chorusForm.addEventListener('submit', event => {
   else rememberDrafts();
 });
 
-lyricFields.forEach(field => {
+const highlightResize = new ResizeObserver(entries => {
+  for (const { target } of entries) alignLyricHighlight(lyricViews[lyricFields.indexOf(target)]);
+});
+
+lyricViews.forEach(view => {
+  const { field } = view;
+  let before;
+  highlightResize.observe(field);
+  field.addEventListener('scroll', () => alignLyricHighlight(view));
   field.addEventListener('focus', () => { activeLyricField = field; });
-  field.addEventListener('input', event => {
-    if (!event.isComposing) recordLyrics(field, ['insertFromPaste', 'insertFromDrop'].includes(event.inputType));
+  field.addEventListener('keydown', event => {
+    if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.isComposing) return;
+    const key = event.key.toLowerCase();
+    if (key !== 'z' && key !== 'y') return;
+    event.preventDefault();
+    before = undefined;
+    moveLyricHistory(key === 'y' || event.shiftKey ? 'redo' : 'undo', field);
   });
-  field.addEventListener('compositionend', () => recordLyrics(field));
+  field.addEventListener('beforeinput', event => {
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      if (event.cancelable) {
+        event.preventDefault();
+        moveLyricHistory(event.inputType === 'historyUndo' ? 'undo' : 'redo', field);
+      }
+    } else if (!event.isComposing) before = lyricSnapshot(getCaret(field));
+  });
+  field.addEventListener('input', event => {
+    if (event.isComposing) {
+      updateLyricHighlight(view);
+      return;
+    }
+    if (event.inputType === 'historyUndo' || event.inputType === 'historyRedo') {
+      moveLyricHistory(event.inputType === 'historyUndo' ? 'undo' : 'redo', field);
+    } else recordLyrics(field, event.inputType, before);
+    before = undefined;
+  });
+  field.addEventListener('compositionstart', () => { before = lyricSnapshot(getCaret(field)); });
+  field.addEventListener('compositionend', () => {
+    recordLyrics(field, 'insertCompositionText', before);
+    before = undefined;
+  });
 });
 columnCount.addEventListener('change', () => renderLyrics());
 wideEditor.addEventListener('change', () => {

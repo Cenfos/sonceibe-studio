@@ -90,7 +90,7 @@ button:disabled { opacity: .6; cursor: default; }
 :is(button, select, input, textarea, a):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 .sections { display: flex; flex-wrap: wrap; gap: 6px; }
-.extra-section-buttons { display: none; }
+.desktop-section { display: none; }
 .sections :is(button, select), #layout-control select { font-size: .875rem; padding: 6px 10px; }
 .sections button { border-color: var(--accent-border); color: var(--accent); }
 .sections button:hover { border-color: var(--accent); }
@@ -105,9 +105,32 @@ textarea {
   flex: 1;
   width: 100%;
   min-height: 13rem;
+  resize: vertical;
+}
+
+textarea, .lyric-highlight {
   padding: 12px 14px;
   font: 1.125rem/1.65 Georgia, serif;
-  resize: vertical;
+}
+
+.lyric-input { position: relative; display: flex; flex: 1; min-width: 0; }
+.lyric-highlight {
+  position: absolute;
+  inset: 1px auto auto 1px;
+  z-index: 1;
+  overflow: hidden;
+  pointer-events: none;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+}
+.lyric-tag { color: #ff7786; }
+.has-lyric-tags { color: transparent; caret-color: #e6ebf0; }
+.has-lyric-tags::selection { color: transparent; background: #31596e; }
+
+@media (forced-colors: active) {
+  .lyric-highlight { display: none; }
+  .has-lyric-tags { color: CanvasText; caret-color: CanvasText; }
+  .has-lyric-tags::selection { color: HighlightText; background: Highlight; }
 }
 
 footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -168,7 +191,7 @@ dialog p { margin: 0; color: var(--muted); font-size: .875rem; }
   .editor-toolbar { display: grid; gap: 7px; }
   .sections { gap: 4px; }
   .sections :is(button, select) { font-size: .8125rem; padding: 4px; }
-  .extra-section-buttons { display: contents; }
+  .desktop-section { display: inline-block; }
   #extra-section { display: none; }
   #layout-control { justify-content: space-between; margin-left: 0; }
   #save-controls { flex-direction: column; align-items: stretch; gap: 7px; }
@@ -180,8 +203,10 @@ dialog p { margin: 0; color: var(--muted); font-size: .875rem; }
   .lyric-columns { gap: 8px; }
   .lyric-column { min-height: 0; gap: 4px; }
   .column-label { padding-inline-start: 4px; }
-  .lyric-column textarea { flex: 1 1 0; min-height: 0; padding: 10px 12px; line-height: 1.5; resize: none; }
-  .lyric-column:has(~ .lyric-column:not([hidden])) > textarea { overflow-y: hidden; }
+  .lyric-input { flex: 1 1 0; min-height: 0; }
+  .lyric-column :is(textarea, .lyric-highlight) { padding: 10px 12px; line-height: 1.5; }
+  .lyric-column textarea { flex: 1 1 0; min-height: 0; resize: none; }
+  .lyric-column:has(~ .lyric-column:not([hidden])) .lyric-input > textarea { overflow-y: hidden; }
 }
 
 .lyric-column textarea.lyric-measure { position: fixed; inset: 0 auto auto 0; visibility: hidden; overflow: hidden; }

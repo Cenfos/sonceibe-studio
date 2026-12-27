@@ -62,6 +62,9 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await expect(sidebar.getByLabel('Vista', { exact: true })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Preestribillo', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('group', { name: 'Añadir una sección' }).getByRole('button')).toHaveText([
+    'Intro', 'Estrofa', 'Preestribillo', 'Estribillo', 'Puente', 'Instrumental', 'Final',
+  ]);
   await expect(page.getByLabel('Más secciones')).toBeHidden();
   await expect(sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true })).toBeVisible();
   await expect.poll(() => page.locator('.page-identity img').evaluate((logo: HTMLImageElement) => logo.naturalWidth)).toBeGreaterThan(0);
@@ -164,6 +167,9 @@ test('a draft chorus can be created, inserted at the cursor and edited for futur
   await create.click();
   await expect(dialog).toBeHidden();
   await expect(second).toHaveValue(`Segunda estrofa\n\n[Estribillo]\n${original}\n`);
+  const chorusTag = page.locator('.lyric-tag').filter({ hasText: '[Estribillo]' });
+  await expect(chorusTag).toBeVisible();
+  await expect(chorusTag).toHaveCSS('color', 'rgb(255, 119, 134)');
 
   await page.reload();
   await first.press('Control+End');
@@ -294,10 +300,23 @@ test('deleting lyrics pulls lines forward from every following column', async ({
 
   await first.press('Control+A');
   await first.press('Delete');
-  lines.splice(0, rows);
+  const deleted = lines.splice(0, rows);
   await expectColumnsInOrder();
   await expect(first).toBeFocused();
   expect(await first.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(0);
+
+  await first.press('Control+z');
+  lines.unshift(...deleted);
+  await expectColumnsInOrder();
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(0);
+
+  await first.press('Control+Shift+z');
+  lines.splice(0, rows);
+  await expectColumnsInOrder();
+  await first.press('Control+z');
+  lines.unshift(...deleted);
+  await expectColumnsInOrder();
 
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
