@@ -34,7 +34,15 @@
             <input id="title" type="text" autocomplete="off" placeholder="Nombre de la canción">
           </div>
           <div class="editor-toolbar">
-            <label for="lyrics">Letra</label>
+            <div class="lyric-heading">
+              <label for="lyrics">Letra</label>
+              <select id="spelling-language" aria-label="Idioma del corrector">
+                <option value="es">Corrector: Español</option>
+                <option value="gl">Corrector: Galego</option>
+                <option value="">Sin corrector</option>
+              </select>
+            </div>
+            <p id="spelling-error" class="dialog-error" role="status" hidden></p>
             <div class="sections" role="group" aria-label="Añadir una sección">
               <button class="desktop-section" type="button" data-section="Intro">Intro</button>
               <button type="button" data-section="Estrofa">Estrofa</button>
@@ -66,19 +74,19 @@
         <div id="lyric-columns" class="lyric-columns" data-columns="1">
           <div class="lyric-column">
             <span class="column-label first-column-label" aria-hidden="true">Columna 1</span>
-            <textarea id="lyrics" rows="15" placeholder="Escribe o pega aquí la letra de tu canción"></textarea>
+            <textarea id="lyrics" rows="15" placeholder="Escribe o pega aquí la letra de tu canción" spellcheck="false" autocorrect="off"></textarea>
           </div>
           <div class="lyric-column" hidden>
             <label class="column-label" for="lyrics-2">Columna 2</label>
-            <textarea id="lyrics-2" rows="15"></textarea>
+            <textarea id="lyrics-2" rows="15" spellcheck="false" autocorrect="off"></textarea>
           </div>
           <div class="lyric-column" hidden>
             <label class="column-label" for="lyrics-3">Columna 3</label>
-            <textarea id="lyrics-3" rows="15"></textarea>
+            <textarea id="lyrics-3" rows="15" spellcheck="false" autocorrect="off"></textarea>
           </div>
           <div class="lyric-column" hidden>
             <label class="column-label" for="lyrics-4">Columna 4</label>
-            <textarea id="lyrics-4" rows="15"></textarea>
+            <textarea id="lyrics-4" rows="15" spellcheck="false" autocorrect="off"></textarea>
           </div>
         </div>
         <footer id="save-controls">

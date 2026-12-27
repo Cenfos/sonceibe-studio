@@ -6,6 +6,7 @@ let config;
 if (mode !== 'dev') {
   const url = new URL(process.env.STUDIO_DESKTOP_URL || '');
   if (url.protocol !== 'https:' || url.username || url.password || url.hostname.endsWith('.invalid')) throw new Error('STUDIO_DESKTOP_URL debe ser la URL HTTPS de Studio');
+  await import('./prepare-lyrics-spelling.mjs');
   config = 'src-tauri/desktop.generated.json';
   const { app: { windows } } = JSON.parse(readFileSync('src-tauri/tauri.conf.json', 'utf8'));
   writeFileSync(config, JSON.stringify({ app: { windows: [{ ...windows[0], url: url.href }] } }));

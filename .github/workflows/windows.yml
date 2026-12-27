@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/windows-desktop]
-    paths: ['src-tauri/**', 'scripts/desktop.mjs', 'public/crear-letras.*', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'scripts/desktop.mjs', 'scripts/*lyrics-spelling*', 'public/crear-letras.*', 'package.json', 'package-lock.json', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
@@ -17,6 +17,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+      - run: npm ci
       - name: Prepare desktop configuration
         run: node scripts/desktop.mjs prepare
       - name: Build Windows installer

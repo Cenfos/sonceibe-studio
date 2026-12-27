@@ -5,7 +5,18 @@
   "identifier": "es.sonceibe.studio",
   "build": {
     "devUrl": "http://localhost:3000/studio",
-    "frontendDist": ["../public/crear-letras.html", "../public/crear-letras.css", "../public/crear-letras.js", "../public/crear-letras.webp"]
+    "frontendDist": [
+      "../public/crear-letras.html",
+      "../public/crear-letras.css",
+      "../public/crear-letras.js",
+      "../public/crear-letras.webp",
+      "../public/crear-letras-corrector.js",
+      "../public/crear-letras-corrector-es-aff.txt",
+      "../public/crear-letras-corrector-es-dic.txt",
+      "../public/crear-letras-corrector-gl-aff.txt",
+      "../public/crear-letras-corrector-gl-dic.txt",
+      "../public/crear-letras-corrector-licencias.txt"
+    ]
   },
   "app": {
     "windows": [

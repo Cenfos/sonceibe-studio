@@ -6,6 +6,7 @@ const editorControls = document.getElementById('editor-controls');
 const saveControls = document.getElementById('save-controls');
 const lyricColumns = document.getElementById('lyric-columns');
 const lyricFields = Array.from(lyricColumns.querySelectorAll('textarea'));
+const noMisspellings = [];
 const lyricViews = lyricFields.map(field => {
   const column = field.parentElement;
   const input = document.createElement('div');
@@ -16,8 +17,15 @@ const lyricViews = lyricFields.map(field => {
   highlight.hidden = true;
   field.before(input);
   input.append(field, highlight);
-  return { column, field, highlight, highlightedText: '' };
+  return { column, field, highlight, highlightedText: '', highlightedErrors: noMisspellings, spelling: null };
 });
+const spellingLanguage = document.getElementById('spelling-language');
+const spellingError = document.getElementById('spelling-error');
+const spellingKey = 'sonceibe-lyrics-spelling-v1';
+let spellingWorker;
+let spellingTimer;
+let spellingRequest;
+let spellingId = 0;
 const layoutControl = document.getElementById('layout-control');
 const columnCount = document.getElementById('column-count');
 const wideEditor = window.matchMedia('(min-width: 62rem)');
@@ -48,6 +56,11 @@ meter.className = 'lyric-measure';
 meter.tabIndex = -1;
 meter.setAttribute('aria-hidden', 'true');
 lyricViews[0].column.append(meter);
+
+try {
+  const savedLanguage = localStorage.getItem(spellingKey);
+  if (['', 'es', 'gl'].includes(savedLanguage)) spellingLanguage.value = savedLanguage;
+} catch { /* The language can still be changed for the current page. */ }
 
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
@@ -221,23 +234,28 @@ function alignLyricHighlight({ field, highlight }) {
 function updateLyricHighlight(view) {
   const { field, highlight } = view;
   const text = field.value;
-  if (view.highlightedText !== text) {
+  const errors = view.spelling?.text === text ? view.spelling.ranges : noMisspellings;
+  if (view.highlightedText !== text || view.highlightedErrors !== errors) {
     view.highlightedText = text;
-    const tags = [...text.matchAll(/\[(?:Intro|Estrofa|Verse|Preestribillo|Pre-Chorus|Estribillo|Chorus|Puente|Bridge|Instrumental|Final|Outro)(?:[ \t]+\d+)?\]/gi)];
-    highlight.hidden = tags.length === 0;
-    field.classList.toggle('has-lyric-tags', !highlight.hidden);
+    view.highlightedErrors = errors;
+    const marks = [...text.matchAll(/\[(?:Intro|Estrofa|Verse|Preestribillo|Pre-Chorus|Estribillo|Chorus|Puente|Bridge|Instrumental|Final|Outro)(?:[ \t]+\d+)?\]/gi)]
+      .map(tag => ({ index: tag.index, size: tag[0].length, className: 'lyric-tag' }));
+    for (const [index, size] of errors) marks.push({ index, size, className: 'lyric-misspelling' });
+    marks.sort((a, b) => a.index - b.index);
+    highlight.hidden = marks.length === 0;
+    field.classList.toggle('has-lyric-highlights', !highlight.hidden);
     if (highlight.hidden) {
       highlight.replaceChildren();
     } else {
       const painted = document.createDocumentFragment();
       let start = 0;
-      for (const tag of tags) {
-        painted.append(text.slice(start, tag.index));
+      for (const mark of marks) {
+        painted.append(text.slice(start, mark.index));
         const label = document.createElement('span');
-        label.className = 'lyric-tag';
-        label.textContent = tag[0];
+        label.className = mark.className;
+        label.textContent = text.slice(mark.index, mark.index + mark.size);
         painted.append(label);
-        start = tag.index + tag[0].length;
+        start = mark.index + mark.size;
       }
       // Textareas reserve a row after a trailing line break.
       painted.append(text.slice(start) + (text.endsWith('\n') ? '\u200b' : ''));
@@ -245,6 +263,66 @@ function updateLyricHighlight(view) {
     }
   }
   alignLyricHighlight(view);
+}
+
+function showSpellingError() {
+  spellingError.textContent = 'No se pudo cargar el corrector.';
+  spellingError.hidden = false;
+  spellingWorker?.terminate();
+  spellingWorker = undefined;
+  spellingRequest = undefined;
+}
+
+function receiveSpelling({ data }) {
+  const request = spellingRequest;
+  if (data.id !== request?.id) return;
+  if (data.error) {
+    showSpellingError();
+    return;
+  }
+  spellingError.hidden = true;
+  lyricViews.forEach((view, index) => {
+    if (view.field.value === request.texts[index]) {
+      view.spelling = { text: request.texts[index], ranges: data.ranges[index] };
+      updateLyricHighlight(view);
+    }
+  });
+}
+
+function scheduleSpelling() {
+  const language = spellingLanguage.value;
+  const texts = lyricFields.map(field => field.value);
+  if (spellingRequest?.language === language && texts.every((text, index) => text === spellingRequest.texts[index])) return;
+  const request = { id: ++spellingId, language, texts };
+  spellingRequest = request;
+  clearTimeout(spellingTimer);
+  if (!language || !texts.some(text => text.trim())) return;
+  spellingTimer = setTimeout(() => {
+    try {
+      if (!spellingWorker) {
+        spellingWorker = new Worker('crear-letras-corrector.js');
+        spellingWorker.addEventListener('message', receiveSpelling);
+        spellingWorker.addEventListener('error', event => {
+          event.preventDefault();
+          showSpellingError();
+        });
+      }
+      spellingWorker.postMessage(request);
+    } catch { showSpellingError(); }
+  }, 200);
+}
+
+function useSpellingLanguage() {
+  spellingWorker?.terminate();
+  spellingWorker = undefined;
+  spellingRequest = undefined;
+  spellingError.hidden = true;
+  lyricViews.forEach(view => {
+    view.field.lang = spellingLanguage.value || 'es';
+    view.spelling = null;
+    updateLyricHighlight(view);
+  });
+  scheduleSpelling();
 }
 
 function setColumns(nextParts, caret) {
@@ -257,6 +335,7 @@ function setColumns(nextParts, caret) {
     if (field.value !== value) field.value = value;
     updateLyricHighlight(view);
   });
+  scheduleSpelling();
   if (!caret) return;
   let start = 0;
   for (const [index, part] of parts.entries()) {
@@ -434,6 +513,7 @@ function rememberLyricChanges() {
   }
   saveButton.disabled = saving || !current.text.trim();
   rememberDrafts();
+  scheduleSpelling();
 }
 
 async function writeToDevice(name) {
@@ -528,12 +608,13 @@ openStudioButton.addEventListener('click', () => {
 });
 
 const sunoSections = new Map([
-  ['intro', 'Intro'], ['estrofa', 'Verse'], ['preestribillo', 'Pre-Chorus'],
+  ['intro', 'Intro'], ['estrofa', 'Verse'], ['verse', 'Verse'], ['preestribillo', 'Pre-Chorus'],
   ['estribillo', 'Chorus'], ['puente', 'Bridge'], ['instrumental', 'Instrumental'], ['final', 'Outro'],
 ]);
 
 function lyricsForSuno(draft) {
   let lines = draft.text.replace(/\r\n?/g, '\n').split('\n');
+  let verse = 0n;
   if (draft.format === 'lrc') {
     lines = lines.filter(line => !/^\s*\[(?:ti|ar|al|by|offset|length|re|ve):[^\]]*\]\s*$/i.test(line))
       .map(line => line.replace(/^[ \t]*(?:\[\d+:\d+(?:[.:]\d+)?\][ \t]*)+/, ''));
@@ -541,6 +622,11 @@ function lyricsForSuno(draft) {
   return lines.map(line => {
     const marker = line.match(/^([ \t]*)\[([^\]]+?)([ \t]+\d+)?\]([ \t]*)$/);
     const label = marker && sunoSections.get(marker[2].toLowerCase());
+    if (label === 'Verse') {
+      const number = marker[3] ? BigInt(marker[3].trim()) : verse + 1n;
+      if (number > verse) verse = number;
+      return `${marker[1]}[Verse ${number}]${marker[4]}`;
+    }
     return label ? `${marker[1]}[${label}${marker[3] ?? ''}]${marker[4]}` : line;
   }).join('\n');
 }
@@ -697,11 +783,24 @@ function insertChorus(text) {
   insertSection(/^\[Estribillo\](?:\n|$)/.test(text) ? text : `[Estribillo]\n${text}`);
 }
 
+function insertSongSection(section) {
+  if (section !== 'Estrofa') {
+    insertSection(`[${section}]`);
+    return;
+  }
+  let verse = 0n;
+  for (const [, index] of current.text.matchAll(/^[ \t]*(?:\[\d+:\d+(?:[.:]\d+)?\][ \t]*)*\[(?:Estrofa|Verse)(?:[ \t]+(\d+))?\][ \t]*\r?$/gim)) {
+    const number = index ? BigInt(index) : verse + 1n;
+    if (number > verse) verse = number;
+  }
+  insertSection(`[Estrofa ${verse + 1n}]`);
+}
+
 document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
-  insertSection(`[${button.dataset.section}]`);
+  insertSongSection(button.dataset.section);
 }));
 extraSection.addEventListener('change', () => {
-  if (extraSection.value) insertSection(`[${extraSection.value}]`);
+  if (extraSection.value) insertSongSection(extraSection.value);
   extraSection.value = '';
 });
 
@@ -779,6 +878,10 @@ new ResizeObserver(() => {
   fitOverflow(current.text.replace(/\r\n?/g, '\n'), caret);
 }).observe(lyricColumns);
 title.addEventListener('input', recordTitle);
+spellingLanguage.addEventListener('change', () => {
+  try { localStorage.setItem(spellingKey, spellingLanguage.value); } catch { /* Keep the choice on this page. */ }
+  useSpellingLanguage();
+});
 saveButton.addEventListener('click', () => openSaveDialog());
 window.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
@@ -797,3 +900,4 @@ window.addEventListener('beforeunload', event => {
 
 placeEditorControls();
 selectDraft(initialDraft ?? newDraft());
+useSpellingLanguage();

@@ -71,6 +71,9 @@ section { gap: 14px; }
 #editor-controls { display: grid; gap: 14px; }
 .title-field { display: grid; gap: 6px; }
 .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.lyric-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.lyric-heading select { font-size: .75rem; padding: 3px 4px; }
+#spelling-error { margin: 0; font-size: .8125rem; }
 label { font-weight: 600; }
 
 button, select, input, textarea {
@@ -124,13 +127,14 @@ textarea, .lyric-highlight {
   overflow-wrap: break-word;
 }
 .lyric-tag { color: #ff7786; }
-.has-lyric-tags { color: transparent; caret-color: #e6ebf0; }
-.has-lyric-tags::selection { color: transparent; background: #31596e; }
+.lyric-misspelling { text-decoration: underline wavy #ff7786; text-underline-offset: .15em; }
+.has-lyric-highlights { color: transparent; caret-color: #e6ebf0; }
+.has-lyric-highlights::selection { color: transparent; background: #31596e; }
 
 @media (forced-colors: active) {
   .lyric-highlight { display: none; }
-  .has-lyric-tags { color: CanvasText; caret-color: CanvasText; }
-  .has-lyric-tags::selection { color: HighlightText; background: Highlight; }
+  .has-lyric-highlights { color: CanvasText; caret-color: CanvasText; }
+  .has-lyric-highlights::selection { color: HighlightText; background: Highlight; }
 }
 
 footer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
@@ -213,6 +217,6 @@ dialog p { margin: 0; color: var(--muted); font-size: .875rem; }
 
 @media (max-width: 650px) {
   .workspace { grid-template-columns: minmax(0, 1fr); }
-  .editor-toolbar > label { flex-basis: 100%; }
+  .lyric-heading { flex-basis: 100%; }
 }
 

@@ -45,3 +45,4 @@ next-env.d.ts
 /src-tauri/desktop.generated.json
 
 /.desktop-tools/
+/public/crear-letras-corrector*

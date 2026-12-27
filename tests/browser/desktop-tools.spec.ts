@@ -25,23 +25,23 @@ test('the Windows home offers an update action and opens an editor that saves ly
   await page.getByLabel('Título', { exact: true }).fill('Cantiga de proba');
   await page.getByRole('button', { name: 'Estrofa', exact: true }).click();
   const lyrics = page.getByLabel('Letra', { exact: true });
-  await expect(lyrics).toHaveValue('[Estrofa]\n');
+  await expect(lyrics).toHaveValue('[Estrofa 1]\n');
   await lyrics.press('Control+End');
   await lyrics.pressSequentially('O mar volve cantar');
   await page.reload();
-  await expect(lyrics).toHaveValue('[Estrofa]\nO mar volve cantar');
+  await expect(lyrics).toHaveValue('[Estrofa 1]\nO mar volve cantar');
   await page.context().setOffline(true);
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Guardar', exact: true }).click();
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Cantiga de proba.txt');
-  expect(await readFile(await download.path(), 'utf8')).toBe('[Estrofa]\nO mar volve cantar');
+  expect(await readFile(await download.path(), 'utf8')).toBe('[Estrofa 1]\nO mar volve cantar');
   await page.context().setOffline(false);
   await page.locator('#file').setInputFiles({ name: 'Alalá.lrc', mimeType: 'text/plain', buffer: Buffer.from('[00:02.30]Letra sincronizada') });
   await expect(lyrics).toHaveValue('[00:02.30]Letra sincronizada');
   await page.getByLabel('Abrir un borrador').selectOption({ label: 'Cantiga de proba' });
-  await expect(lyrics).toHaveValue('[Estrofa]\nO mar volve cantar');
+  await expect(lyrics).toHaveValue('[Estrofa 1]\nO mar volve cantar');
 });
 
 test('editable lyric columns use the desktop width and keep one complete lyric on mobile', async ({ page }) => {
@@ -470,6 +470,55 @@ test('Suno receives plain lyrics from LRC while Studio preserves the timestamps'
   expect(projects[0].settings.lyrics.filter(line => line.text).map(line => [line.start, line.text])).toEqual([
     [2.3, 'Medra a luz'], [5, 'Volve o mar'],
   ]);
+});
+
+test('verse numbering continues across columns and is preserved by the Suno copy', async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Unavailable')) } });
+  });
+  await page.goto('/studio/crear-letras.html');
+  const first = page.getByLabel('Letra', { exact: true });
+  const second = page.getByLabel('Columna 2', { exact: true });
+  const verse = page.getByRole('button', { name: 'Estrofa', exact: true });
+  await first.fill('[Estrofa]\nEntre a brétema');
+  await second.focus();
+  await verse.click();
+  await expect(second).toHaveValue('[Estrofa 2]\n');
+  await second.pressSequentially('Hai unha luz');
+  await verse.click();
+  await expect(second).toHaveValue('[Estrofa 2]\nHai unha luz\n\n[Estrofa 3]\n');
+
+  await page.getByRole('button', { name: 'Copiar para Suno', exact: true }).click();
+  const copy = page.getByRole('dialog', { name: 'Copiar para Suno' });
+  await expect(copy.getByLabel('Letra para copiar')).toHaveValue('[Verse 1]\nEntre a brétema\n[Verse 2]\nHai unha luz\n\n[Verse 3]\n');
+});
+
+test('Galician and Spanish spellcheck underline errors and preserve the original lyrics', async ({ page }) => {
+  await page.goto('/studio/crear-letras.html');
+  const language = page.getByLabel('Idioma del corrector');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const underlined = page.locator('.lyric-misspelling');
+
+  await language.selectOption('gl');
+  const galician = '[Estrofa 1]\nMañá irei á beiramar.\nBeiramarr.';
+  await lyrics.fill(galician);
+  await expect(underlined).toHaveText(['Beiramarr']);
+  await expect(underlined.first()).toHaveCSS('text-decoration-style', 'wavy');
+  await expect(underlined.first()).toHaveCSS('text-decoration-color', 'rgb(255, 119, 134)');
+  await expect(lyrics).toHaveValue(galician);
+  await expect(lyrics).toHaveAttribute('lang', 'gl');
+  await expect(lyrics).toHaveAttribute('autocorrect', 'off');
+
+  await language.selectOption('es');
+  const spanish = '[Estrofa 1]\nLa canción empieza mañana.\nLa cansión.';
+  await lyrics.fill(spanish);
+  await expect(underlined).toHaveText(['cansión']);
+  await expect(lyrics).toHaveValue(spanish);
+  await expect(lyrics).toHaveAttribute('lang', 'es');
+
+  await language.selectOption('');
+  await expect(underlined).toHaveCount(0);
+  await expect(lyrics).toHaveValue(spanish);
 });
 
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {

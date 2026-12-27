@@ -13,6 +13,8 @@ Para borrar una canción de **Tus borradores**, ábrela y pulsa **Eliminar borra
 
 En el editor web, **Abrir en Studio** crea un proyecto con el título y los versos de la canción. Si abriste un LRC, Studio conserva sus marcas de tiempo. En pantallas amplias, los botones de sección siguen el orden de la canción, de **Intro** a **Final**. En pantallas estrechas, **Intro**, **Preestribillo**, **Instrumental** y **Final** están en **Más secciones**. Las etiquetas se muestran en rojo en el editor. **Copiar para Suno** prepara una versión con etiquetas como `[Verse]`, `[Chorus]` y `[Outro]` para pegarla en el campo de letras de Suno.
 
+**Estrofa** inserta la siguiente marca numerada, como `[Estrofa 1]` o `[Estrofa 2]`. Al copiar para Suno se convierten en `[Verse 1]` y `[Verse 2]`. El selector **Corrector** permite revisar en gallego o español mientras escribes. El diccionario funciona en el dispositivo y subraya en rojo las palabras que no reconoce. Las correcciones las haces tú.
+
 ## Compilar
 
 Instalar Rust estable MSVC, herramientas C++ de Visual Studio y WebView2. Instalar CLI con `cargo install tauri-cli --version "^2" --locked`.
