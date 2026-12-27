@@ -5,7 +5,7 @@
   "identifier": "es.sonceibe.studio",
   "build": {
     "devUrl": "http://localhost:3000/studio",
-    "frontendDist": ["../public/crear-letras.html", "../public/crear-letras.css", "../public/crear-letras.js"]
+    "frontendDist": ["../public/crear-letras.html", "../public/crear-letras.css", "../public/crear-letras.js", "../public/crear-letras.webp"]
   },
   "app": {
     "windows": [

@@ -1,5 +1,8 @@
 const draftsPicker = document.getElementById('drafts');
 const title = document.getElementById('title');
+const workspaceSidebar = document.getElementById('workspace-sidebar');
+const editorControls = document.getElementById('editor-controls');
+const saveControls = document.getElementById('save-controls');
 const lyricColumns = document.getElementById('lyric-columns');
 const lyricFields = Array.from(lyricColumns.querySelectorAll('textarea'));
 const layoutControl = document.getElementById('layout-control');
@@ -97,6 +100,17 @@ function openChorusEditor() {
   saveChorusButton.textContent = chorus ? 'Guardar cambios' : 'Guardar e insertar';
   saveChorusButton.disabled = !chorus;
   chorusDialog.showModal();
+}
+
+function placeEditorControls() {
+  const focused = document.activeElement;
+  if (wideEditor.matches) {
+    workspaceSidebar.append(editorControls, saveControls);
+  } else {
+    lyricColumns.before(editorControls);
+    lyricColumns.after(saveControls);
+  }
+  if (document.activeElement !== focused) focused?.focus();
 }
 
 function renderLyrics() {
@@ -233,13 +247,17 @@ function insertSection(text) {
   recordLyrics();
 }
 
+function insertChorus(text) {
+  insertSection(/^\[Estribillo\](?:\n|$)/.test(text) ? text : `[Estribillo]\n${text}`);
+}
+
 document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
   insertSection(`[${button.dataset.section}]`);
 }));
 
 chorusButton.addEventListener('click', () => {
   const chorus = getChorus();
-  if (chorus) insertSection(chorus);
+  if (chorus) insertChorus(chorus);
   else openChorusEditor();
 });
 editChorusButton.addEventListener('click', openChorusEditor);
@@ -253,7 +271,7 @@ chorusForm.addEventListener('submit', event => {
   current.chorus = text;
   renderChorusActions();
   chorusDialog.close();
-  if (insertOnSave) insertSection(text);
+  if (insertOnSave) insertChorus(text);
   else rememberDrafts();
 });
 
@@ -265,7 +283,10 @@ columnCount.addEventListener('change', () => {
   try { sessionStorage.setItem(layoutKey, columnCount.value); } catch { /* The selection still applies to this page. */ }
   renderLyrics();
 });
-wideEditor.addEventListener('change', renderLyrics);
+wideEditor.addEventListener('change', () => {
+  placeEditorControls();
+  renderLyrics();
+});
 title.addEventListener('input', recordTitle);
 saveButton.addEventListener('click', saveToDevice);
 window.addEventListener('keydown', event => {
@@ -276,4 +297,5 @@ window.addEventListener('keydown', event => {
   }
 });
 
+placeEditorControls();
 selectDraft(current);

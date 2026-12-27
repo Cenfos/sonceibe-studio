@@ -11,12 +11,15 @@
 <body>
   <main>
     <header>
+      <div class="page-identity">
+        <img src="crear-letras.webp" width="36" height="36" alt="">
+        <p class="brand">SonCeibe Studio</p>
+        <h1>Crear letras</h1>
+      </div>
       <a id="back" href="./">← Volver a Studio</a>
-      <p class="brand">SonCeibe Studio</p>
-      <h1>Crear letras</h1>
     </header>
     <div class="workspace">
-      <aside aria-label="Biblioteca de letras">
+      <aside id="workspace-sidebar" aria-label="Biblioteca de letras">
         <h2>Tus borradores</h2>
         <label for="drafts">Abrir un borrador</label>
         <select id="drafts"></select>
@@ -25,26 +28,28 @@
         <input id="file" type="file" accept=".txt,.lrc,text/plain" hidden>
       </aside>
       <section aria-label="Editor de letras">
-        <div class="title-field">
-          <label for="title">Título</label>
-          <input id="title" type="text" autocomplete="off" placeholder="Nombre de la canción">
-        </div>
-        <div class="editor-toolbar">
-          <label for="lyrics">Letra</label>
-          <div class="sections" role="group" aria-label="Añadir una sección">
-            <button type="button" data-section="Estrofa">Estrofa</button>
-            <button id="insert-chorus" type="button" aria-haspopup="dialog">Estribillo</button>
-            <button type="button" data-section="Puente">Puente</button>
-            <button id="edit-chorus" type="button" aria-haspopup="dialog" hidden>Editar estribillo</button>
+        <div id="editor-controls">
+          <div class="title-field">
+            <label for="title">Título</label>
+            <input id="title" type="text" autocomplete="off" placeholder="Nombre de la canción">
           </div>
-          <div id="layout-control" hidden>
-            <label for="column-count">Vista</label>
-            <select id="column-count" aria-controls="lyric-columns">
-              <option value="1">1 columna</option>
-              <option value="2" selected>2 columnas</option>
-              <option value="3">3 columnas</option>
-              <option value="4">4 columnas</option>
-            </select>
+          <div class="editor-toolbar">
+            <label for="lyrics">Letra</label>
+            <div class="sections" role="group" aria-label="Añadir una sección">
+              <button type="button" data-section="Estrofa">Estrofa</button>
+              <button id="insert-chorus" type="button" aria-haspopup="dialog">Estribillo</button>
+              <button type="button" data-section="Puente">Puente</button>
+              <button id="edit-chorus" type="button" aria-haspopup="dialog" hidden>Editar estribillo</button>
+            </div>
+            <div id="layout-control" hidden>
+              <label for="column-count">Vista</label>
+              <select id="column-count" aria-controls="lyric-columns">
+                <option value="1">1 columna</option>
+                <option value="2" selected>2 columnas</option>
+                <option value="3">3 columnas</option>
+                <option value="4">4 columnas</option>
+              </select>
+            </div>
           </div>
         </div>
         <div id="lyric-columns" class="lyric-columns" data-columns="1">
@@ -65,7 +70,7 @@
             <textarea id="lyrics-4" rows="15"></textarea>
           </div>
         </div>
-        <footer>
+        <footer id="save-controls">
           <p id="status" role="status" aria-live="polite"></p>
           <button id="save" type="button" class="primary">Guardar en el Dispositivo</button>
         </footer>

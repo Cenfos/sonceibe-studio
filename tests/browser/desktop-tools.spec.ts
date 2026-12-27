@@ -47,6 +47,17 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   const third = page.getByLabel('Columna 3', { exact: true });
   const fourth = page.getByLabel('Columna 4', { exact: true });
   const view = page.getByLabel('Vista', { exact: true });
+  const sidebar = page.getByRole('complementary', { name: 'Biblioteca de letras' });
+  await expect(sidebar.getByLabel('Título', { exact: true })).toBeVisible();
+  await expect(sidebar.getByLabel('Vista', { exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true })).toBeVisible();
+  await expect.poll(() => page.locator('.page-identity img').evaluate((logo: HTMLImageElement) => logo.naturalWidth)).toBeGreaterThan(0);
+  const [brand, heading] = await Promise.all([
+    page.getByText('SonCeibe Studio', { exact: true }).boundingBox(),
+    page.getByRole('heading', { name: 'Crear letras', exact: true }).boundingBox(),
+  ]);
+  expect(Math.abs((brand!.y + brand!.height / 2) - (heading!.y + heading!.height / 2))).toBeLessThan(1);
   await expect(view).toHaveValue('2');
   await expect(second).toBeVisible();
   await expect(third).toBeHidden();
@@ -70,6 +81,14 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
     if (index > 0) expect(box!.x).toBeGreaterThan(boxes[index - 1]!.x + boxes[index - 1]!.width);
   }
   expect(boxes[3]!.x + boxes[3]!.width).toBeLessThan(1440);
+  expect(boxes[0]!.height).toBeGreaterThan(890);
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(1000);
+
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect.poll(() => first.boundingBox().then(box => box?.height ?? 0)).toBeGreaterThan(610);
+  const save = sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true });
+  await expect(save).toBeInViewport();
+  expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720);
 
   await second.fill('[00:02.00]Segunda liña\n[00:02.50]Mariña');
   await page.reload();
@@ -81,6 +100,9 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await expect(second).toBeHidden();
   await expect(third).toBeHidden();
   await expect(fourth).toBeHidden();
+  const editor = page.getByRole('region', { name: 'Editor de letras' });
+  await expect(editor.getByLabel('Título', { exact: true })).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
   const fullLyric = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:02.50]Mariña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña';
   await expect(first).toHaveValue(fullLyric);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -117,23 +139,23 @@ test('a draft chorus can be created, inserted at the cursor and edited for futur
   await text.fill(original);
   await create.click();
   await expect(dialog).toBeHidden();
-  await expect(second).toHaveValue(`Segunda estrofa\n\n${original}\n`);
+  await expect(second).toHaveValue(`Segunda estrofa\n\n[Estribillo]\n${original}\n`);
 
   await page.reload();
   await first.press('Control+End');
   await chorus.click();
   await expect(dialog).toBeHidden();
-  await expect(first).toHaveValue(`Primeira estrofa\n\n${original}\n`);
+  await expect(first).toHaveValue(`Primeira estrofa\n\n[Estribillo]\n${original}\n`);
 
   await edit.click();
   await expect(dialog).toHaveAccessibleName('Editar estribillo');
   await expect(text).toHaveValue(original);
   await text.fill(revised);
   await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
-  await expect(second).toHaveValue(`Segunda estrofa\n\n${original}\n`);
+  await expect(second).toHaveValue(`Segunda estrofa\n\n[Estribillo]\n${original}\n`);
   await second.press('Control+End');
   await chorus.click();
-  await expect(second).toHaveValue(`Segunda estrofa\n\n${original}\n${revised}\n`);
+  await expect(second).toHaveValue(`Segunda estrofa\n\n[Estribillo]\n${original}\n[Estribillo]\n${revised}\n`);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Nuevo borrador', exact: true }).click();
