@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { chooseReelFragment, downloadDesktopReel, openReelExport } from '../reel-ui';
 
 test('the Windows home offers an update action and opens an editor that saves lyrics locally', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept());
   await page.addInitScript(() => {
     // Exercise the file-download fallback used when the system's save picker is unavailable.
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
@@ -25,6 +26,7 @@ test('the Windows home offers an update action and opens an editor that saves ly
   await page.context().setOffline(true);
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar', exact: true }).click();
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Cantiga de proba.txt');
   expect(await readFile(await download.path(), 'utf8')).toBe('[Estrofa]\nO mar volve cantar');
@@ -36,6 +38,7 @@ test('the Windows home offers an update action and opens an editor that saves ly
 });
 
 test('editable lyric columns use the desktop width and keep one complete lyric on mobile', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept());
   await page.addInitScript(() => {
     sessionStorage.setItem('sonceibe-lyrics-account', 'column-test');
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
@@ -109,12 +112,14 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
 
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar', exact: true }).click();
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Mariña.lrc');
   expect(await readFile(await download.path(), 'utf8')).toBe(fullLyric);
 });
 
 test('a draft chorus can be created, inserted at the cursor and edited for future repeats', async ({ page }) => {
+  page.on('dialog', dialog => dialog.accept());
   await page.addInitScript(() => sessionStorage.setItem('sonceibe-lyrics-account', 'chorus-test'));
   await page.goto('/studio/crear-letras.html');
 
@@ -159,6 +164,7 @@ test('a draft chorus can be created, inserted at the cursor and edited for futur
 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Nuevo borrador', exact: true }).click();
+  await page.getByRole('button', { name: 'Guardar y continuar', exact: true }).click();
   await expect(edit).toBeHidden();
   await chorus.click();
   await expect(dialog).toHaveAccessibleName('Crear estribillo');
@@ -168,6 +174,89 @@ test('a draft chorus can be created, inserted at the cursor and edited for futur
   await page.getByLabel('Abrir un borrador').selectOption({ label: 'Proba de estribillo' });
   await edit.click();
   await expect(text).toHaveValue(revised);
+});
+
+test('lyrics flow to the next column and a pasted song fits across the visible columns', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sonceibe-lyrics-account', 'flow-test');
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
+  });
+  await page.goto('/studio/crear-letras.html');
+  await page.getByLabel('Vista', { exact: true }).selectOption('4');
+
+  const first = page.getByLabel('Letra', { exact: true });
+  const second = page.getByLabel('Columna 2', { exact: true });
+  const rows = await first.evaluate(field => {
+    const style = getComputedStyle(field);
+    return Math.floor((field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight));
+  });
+  const fullColumn = Array.from({ length: rows }, (_, index) => `Verso ${index + 1}`).join('\n');
+  await first.fill(fullColumn);
+  await first.press('Control+End');
+  await first.press('Enter');
+  await expect(second).toBeFocused();
+  await page.keyboard.type('Continúa aquí');
+  await expect(second).toHaveValue('Continúa aquí');
+
+  await page.getByRole('button', { name: 'Nuevo borrador', exact: true }).click();
+  await page.getByRole('button', { name: 'No guardar', exact: true }).click();
+  const pasted = Array.from({ length: 48 }, (_, index) =>
+    index % 8 === 0 ? '[Estrofa]' : `Liña ${index + 1}, o vento leva as palabras`
+  ).join('\n') + '\n';
+  await page.evaluate(text => navigator.clipboard.writeText(text), pasted);
+  await first.press('Control+V');
+  const columns = [first, second, page.getByLabel('Columna 3'), page.getByLabel('Columna 4')];
+  for (const column of columns) {
+    await expect(column).not.toHaveValue('');
+    expect(await column.evaluate(field => field.scrollHeight - field.clientHeight)).toBeLessThanOrEqual(1);
+  }
+  const downloadReady = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Nombre para guardar').fill('Copia de la canción');
+  await dialog.getByRole('button', { name: 'Guardar', exact: true }).click();
+  const download = await downloadReady;
+  expect(download.suggestedFilename()).toBe('Copia de la canción.txt');
+  expect(await readFile(await download.path(), 'utf8')).toBe(pasted);
+});
+
+test('leaving a changed song can cancel, save under a new name, or discard the edits', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('sonceibe-lyrics-account', 'save-test'));
+  await page.goto('/studio/crear-letras.html');
+  const title = page.getByLabel('Título', { exact: true });
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const drafts = page.getByLabel('Abrir un borrador');
+  const newDraft = page.getByRole('button', { name: 'Nuevo borrador', exact: true });
+  const prompt = page.getByRole('dialog', { name: '¿Guardar los cambios?' });
+  const name = prompt.getByLabel('Nombre para guardar');
+
+  await title.fill('Canción original');
+  await lyrics.fill('Primeira versión');
+  await newDraft.click();
+  await expect(name).toHaveValue('Canción original');
+  await prompt.getByRole('button', { name: 'Cancelar', exact: true }).click();
+  await expect(lyrics).toHaveValue('Primeira versión');
+  await newDraft.click();
+  await prompt.getByRole('button', { name: 'Guardar y continuar' }).click();
+  await expect(lyrics).toHaveValue('');
+
+  await drafts.selectOption({ label: 'Canción original' });
+  await lyrics.fill('Versión revisada');
+  await newDraft.click();
+  await name.fill('Copia de seguridad');
+  await prompt.getByRole('button', { name: 'Guardar y continuar' }).click();
+  await drafts.selectOption({ label: 'Canción original' });
+  await expect(lyrics).toHaveValue('Primeira versión');
+  await drafts.selectOption({ label: 'Copia de seguridad' });
+  await expect(lyrics).toHaveValue('Versión revisada');
+  await lyrics.fill('Cambios para descartar');
+  await drafts.selectOption({ label: 'Canción original' });
+  await prompt.getByRole('button', { name: 'No guardar', exact: true }).click();
+  await expect(lyrics).toHaveValue('Primeira versión');
+  await drafts.selectOption({ label: 'Copia de seguridad' });
+  await expect(lyrics).toHaveValue('Versión revisada');
 });
 
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {

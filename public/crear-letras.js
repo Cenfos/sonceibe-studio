@@ -19,6 +19,17 @@ const chorusForm = document.getElementById('chorus-form');
 const chorusHeading = document.getElementById('chorus-heading');
 const chorusText = document.getElementById('chorus-text');
 const saveChorusButton = document.getElementById('save-chorus');
+const saveDialog = document.getElementById('save-dialog');
+const saveForm = document.getElementById('save-form');
+const saveName = document.getElementById('save-name');
+const saveError = document.getElementById('save-error');
+const discardButton = document.getElementById('discard-changes');
+const confirmSave = document.getElementById('confirm-save');
+const meter = document.createElement('textarea');
+meter.className = 'lyric-measure';
+meter.tabIndex = -1;
+meter.setAttribute('aria-hidden', 'true');
+lyricFields[0].parentElement.append(meter);
 
 try {
   const savedCount = sessionStorage.getItem(layoutKey);
@@ -37,9 +48,15 @@ if (!isDesktop) {
 }
 const draftsPrefix = `sonceibe-lyrics-draft-v1:${storageScope}:`;
 const selectedKey = `sonceibe-lyrics-selected-v1:${storageScope}`;
+const recoveryPrefix = `sonceibe-lyrics-recovery-v1:${storageScope}:`;
 
 function newDraft(name = '', text = '', format = 'txt') {
   return { id: crypto.randomUUID(), name, text, format };
+}
+
+function isDraft(draft) {
+  return draft && typeof draft.id === 'string' && typeof draft.name === 'string'
+    && typeof draft.text === 'string' && ['txt', 'lrc'].includes(draft.format);
 }
 
 function readDrafts() {
@@ -48,38 +65,66 @@ function readDrafts() {
     return Object.keys(localStorage).filter(key => key.startsWith(draftsPrefix)).flatMap(key => {
       try {
         const draft = JSON.parse(localStorage.getItem(key));
-        if (draft && `${draftsPrefix}${draft.id}` === key && typeof draft.name === 'string'
-          && typeof draft.text === 'string' && ['txt', 'lrc'].includes(draft.format)) return [draft];
+        if (isDraft(draft) && `${draftsPrefix}${draft.id}` === key) return [draft];
       } catch { /* Continue opening the other drafts. */ }
       return [];
     });
   } catch { return []; }
 }
 
-let drafts = readDrafts();
-let current = drafts[0];
+const drafts = readDrafts();
+let initialDraft = drafts[0];
 let saving = false;
+let nextAction = null;
+let allowUnload = false;
 let activeLyricField = lyricFields[0];
-try { current = drafts.find(draft => draft.id === localStorage.getItem(selectedKey)) || current; } catch { /* The editor can still save a file. */ }
-if (!current) {
-  current = newDraft();
-  drafts = [current];
+let parts = [];
+try {
+  if (storageScope) {
+    const selected = sessionStorage.getItem(selectedKey) ?? localStorage.getItem(selectedKey);
+    const recovery = JSON.parse(localStorage.getItem(recoveryPrefix + selected));
+    initialDraft = isDraft(recovery) && recovery.id === selected ? recovery
+      : drafts.find(draft => draft.id === selected) || initialDraft;
+  }
+} catch { /* The editor can still save a file. */ }
+let current;
+
+function savedVersion() {
+  return drafts.find(draft => draft.id === current.id);
+}
+
+function hasChanges() {
+  const saved = savedVersion();
+  return current.name !== (saved?.name ?? '') || current.text !== (saved?.text ?? '')
+    || getChorus() !== (typeof saved?.chorus === 'string' ? saved.chorus.trim() : '');
+}
+
+function clearRecovery(draftId) {
+  if (!storageScope) return;
+  try {
+    localStorage.removeItem(recoveryPrefix + draftId);
+  } catch { /* Drafts already saved remain available. */ }
 }
 
 function rememberDrafts() {
+  const dirty = hasChanges();
   if (!storageScope) {
-    statusMessage.textContent = 'Guarda tu letra en el dispositivo. Abre el editor desde Studio para conservar borradores.';
+    statusMessage.textContent = dirty ? 'Cambios pendientes. Puedes guardar una copia en el dispositivo.' : '';
     return;
   }
   try {
-    localStorage.setItem(`${draftsPrefix}${current.id}`, JSON.stringify(current));
+    sessionStorage.setItem(selectedKey, current.id);
     localStorage.setItem(selectedKey, current.id);
-    statusMessage.textContent = 'Borrador guardado en este dispositivo';
-  } catch { statusMessage.textContent = 'El borrador no pudo guardarse automáticamente. Guarda una copia en el dispositivo.'; }
+    if (dirty) localStorage.setItem(recoveryPrefix + current.id, JSON.stringify(current));
+    else clearRecovery(current.id);
+    statusMessage.textContent = dirty ? 'Cambios pendientes de guardar'
+      : savedVersion() ? 'Borrador guardado en este dispositivo' : '';
+  } catch { statusMessage.textContent = 'Guarda una copia en el dispositivo.'; }
 }
 
 function renderDrafts() {
-  draftsPicker.replaceChildren(...drafts.map(draft => new Option(draft.name.trim() || 'Sin título', draft.id)));
+  const list = savedVersion() ? drafts.map(draft => draft.id === current.id ? current : draft) : [current, ...drafts];
+  draftsPicker.replaceChildren(...list.map(draft => new Option(draft.name.trim() || 'Sin título', draft.id)));
   draftsPicker.value = current.id;
 }
 
@@ -113,9 +158,8 @@ function placeEditorControls() {
   if (document.activeElement !== focused) focused?.focus();
 }
 
-function renderLyrics() {
-  const count = wideEditor.matches ? Number(columnCount.value) : 1;
-  const lines = current.text.replace(/\r\n?/g, '\n').split('\n');
+function splitByLines(text, count) {
+  const lines = text.split('\n');
   const lastWrittenLine = lines.findLastIndex(line => line.length > 0);
   const savedCuts = current.columnCuts;
   const hasSavedCuts = Array.isArray(savedCuts) && savedCuts.length === count - 1
@@ -124,23 +168,116 @@ function renderLyrics() {
     const cut = Math.ceil((index + 1) * (lastWrittenLine + 1) / count);
     return cut <= lastWrittenLine ? cut : lines.length;
   });
-  const ends = [...cuts, lines.length];
+  return [...cuts, lines.length].flatMap((end, index) => {
+    const start = cuts[index - 1] ?? 0;
+    if (start === lines.length) return [];
+    return [{ text: lines.slice(start, end).join('\n'), separator: end < lines.length && end > start ? '\n' : '' }];
+  });
+}
 
-  if (lyricFields.indexOf(activeLyricField) >= count) {
-    if (document.activeElement === activeLyricField) lyricFields[0].focus();
-    activeLyricField = lyricFields[0];
+function restoreColumns(text, count) {
+  const layout = current.columnLayout;
+  if (layout?.count !== count || !Array.isArray(layout.cuts) || layout.cuts.length >= count) return;
+  let start = 0;
+  const restored = [];
+  for (const cut of layout.cuts) {
+    if (!Array.isArray(cut)) return;
+    const [length, separator] = cut;
+    const end = start + length;
+    if (!Number.isInteger(length) || length < 0 || end > text.length
+      || !['', '\n'].includes(separator) || !text.startsWith(separator, end)) return;
+    restored.push({ text: text.slice(start, end), separator });
+    start = end + separator.length;
   }
-  lyricColumns.dataset.columns = count;
-  layoutControl.hidden = !wideEditor.matches;
+  return [...restored, { text: text.slice(start), separator: '' }];
+}
+
+function columnCountVisible() {
+  return Number(lyricColumns.dataset.columns);
+}
+
+function setColumns(nextParts, caret) {
+  parts = nextParts;
+  const count = columnCountVisible();
   lyricFields.forEach((field, index) => {
     field.parentElement.hidden = index >= count;
-    field.value = index < count ? lines.slice(ends[index - 1] ?? 0, ends[index]).join('\n') : '';
+    const value = nextParts[index]?.text ?? '';
+    if (field.value !== value) field.value = value;
   });
+  if (!caret) return;
+  let start = 0;
+  for (const [index, part] of parts.entries()) {
+    const end = start + part.text.length;
+    if (caret.offset < end || (caret.offset === end && part.separator) || index === parts.length - 1) {
+      const field = lyricFields[index];
+      field.focus();
+      field.setSelectionRange(Math.max(0, caret.offset - start), Math.max(0, caret.end - start), caret.direction);
+      return;
+    }
+    start = end + part.separator.length;
+  }
+}
+
+function getCaret(field = activeLyricField) {
+  const index = lyricFields.indexOf(field);
+  const start = parts.slice(0, index).reduce((offset, part) => offset + part.text.length + part.separator.length, 0);
+  return { offset: start + field.selectionStart, end: start + field.selectionEnd, direction: field.selectionDirection };
+}
+
+function hasOverflow() {
+  return lyricFields.slice(0, columnCountVisible()).some(field => field.scrollHeight > field.clientHeight + 1);
+}
+
+function fitColumns(text, keepLines = true) {
+  const count = columnCountVisible();
+  const fitted = [];
+  let remaining = text;
+  for (const field of lyricFields.slice(0, count - 1)) {
+    if (!remaining) break;
+    const bounds = field.getBoundingClientRect();
+    meter.style.width = `${bounds.width}px`;
+    meter.style.height = `${bounds.height}px`;
+    meter.value = remaining;
+    if (meter.scrollHeight <= meter.clientHeight + 1) break;
+    let low = 0;
+    let high = remaining.length;
+    while (low < high) {
+      const length = Math.ceil((low + high) / 2);
+      meter.value = remaining.slice(0, length);
+      if (meter.scrollHeight <= meter.clientHeight + 1) low = length;
+      else high = length - 1;
+    }
+    const lastBreak = remaining.lastIndexOf('\n', low);
+    let end = keepLines && lastBreak >= 0 ? lastBreak : low;
+    // Keep an emoji's surrogate pair together when a wrapped line spans two columns.
+    if (/[\uDC00-\uDFFF]/.test(remaining[end] ?? '')) end--;
+    if (end < 0 || (end === 0 && !remaining.startsWith('\n'))) break;
+    const separator = remaining[end] === '\n' ? '\n' : '';
+    fitted.push({ text: remaining.slice(0, end), separator });
+    remaining = remaining.slice(end + separator.length);
+  }
+  return [...fitted, { text: remaining, separator: '' }];
+}
+
+function fitOverflow(text, caret) {
+  if (columnCountVisible() < 2 || !hasOverflow()) return;
+  setColumns(fitColumns(text), caret);
+  if (hasOverflow()) setColumns(fitColumns(text, false), caret);
+}
+
+function renderLyrics(caret) {
+  const count = wideEditor.matches ? Number(columnCount.value) : 1;
+  const text = current.text.replace(/\r\n?/g, '\n');
+  lyricColumns.dataset.columns = count;
+  layoutControl.hidden = !wideEditor.matches;
+  setColumns(restoreColumns(text, count) ?? splitByLines(text, count), caret);
+  fitOverflow(text, caret);
+  if (lyricFields.indexOf(activeLyricField) >= count) activeLyricField = lyricFields[0];
 }
 
 function selectDraft(draft) {
   if (chorusDialog.open) chorusDialog.close();
-  current = draft;
+  current = { ...draft };
   title.value = draft.name;
   activeLyricField = lyricFields[0];
   renderLyrics();
@@ -156,72 +293,112 @@ function recordTitle() {
   rememberDrafts();
 }
 
-function recordLyrics() {
-  const parts = lyricFields.slice(0, Number(lyricColumns.dataset.columns)).map(field => field.value);
-  const last = parts.findLastIndex(part => part.length > 0);
-  current.text = parts.slice(0, last + 1).join('\n');
-  // Keep the draft as one text file and remember the visible line breaks between its columns.
-  if (parts.length > 1) {
-    let lines = 0;
-    current.columnCuts = parts.slice(0, -1).map((part, index) => {
-      if (index <= last) lines += part.split('\n').length;
-      return lines;
-    });
+function recordLyrics(field, balance = false) {
+  const count = columnCountVisible();
+  const values = lyricFields.slice(0, count).map(input => input.value);
+  const last = Math.max(parts.length - 1, values.findLastIndex(value => value.length > 0));
+  parts = values.slice(0, last + 1).map((text, index) => ({
+    text,
+    separator: index < last ? (index < parts.length - 1 ? parts[index].separator : '\n') : '',
+  }));
+  current.text = parts.map(part => part.text + part.separator).join('');
+  const caret = getCaret(field);
+  delete current.columnCuts;
+  if (balance && count > 1) setColumns(splitByLines(current.text, count), caret);
+  fitOverflow(current.text, caret);
+  if (count > 1) {
+    current.columnLayout = { count, cuts: parts.slice(0, -1).map(part => [part.text.length, part.separator]) };
   } else {
-    delete current.columnCuts;
+    delete current.columnLayout;
   }
   saveButton.disabled = saving || !current.text.trim();
   rememberDrafts();
 }
 
-async function saveToDevice() {
-  if (!current.text.trim() || saving) return;
-  const name = current.name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim().replace(/\.+$/, '') || 'letra';
-  const filename = `${name.slice(0, 120)}.${current.format}`;
+async function writeToDevice(name) {
+  const format = current.format;
+  const base = name.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '-').trim().replace(/\.+$/, '');
+  const stem = base.toLowerCase().endsWith(`.${format}`) ? base.slice(0, -format.length - 1) : base;
+  const filename = `${stem.slice(0, 120) || 'letra'}.${format}`;
   const blob = new Blob([current.text], { type: 'text/plain;charset=utf-8' });
-  saving = true;
-  saveButton.disabled = true;
-  try {
-    if (typeof window.showSaveFilePicker === 'function') {
-      try {
-        const handle = await window.showSaveFilePicker({
-          suggestedName: filename,
-          startIn: 'documents',
-          types: [{ description: 'Letra de canción', accept: { 'text/plain': [`.${current.format}`] } }],
-        });
-        const writer = await handle.createWritable();
-        try { await writer.write(blob); await writer.close(); }
-        catch (error) { await writer.abort().catch(() => {}); throw error; }
-        statusMessage.textContent = `Guardado en el dispositivo · ${handle.name}`;
-        return;
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-        if (error.name !== 'SecurityError' && error.name !== 'NotSupportedError') throw error;
-      }
+  if (typeof window.showSaveFilePicker === 'function') {
+    try {
+      const handle = await window.showSaveFilePicker({
+        suggestedName: filename,
+        startIn: 'documents',
+        types: [{ description: 'Letra de canción', accept: { 'text/plain': [`.${format}`] } }],
+      });
+      const writer = await handle.createWritable();
+      try { await writer.write(blob); await writer.close(); }
+      catch (error) { await writer.abort().catch(() => {}); throw error; }
+      return `Guardado en el dispositivo · ${handle.name}`;
+    } catch (error) {
+      if (error.name === 'AbortError') return;
+      if (error.name !== 'SecurityError' && error.name !== 'NotSupportedError') throw error;
     }
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = filename;
-    document.body.append(link);
-    link.click();
-    link.remove();
-    window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-    statusMessage.textContent = `Descarga solicitada · ${filename}`;
-  } catch { statusMessage.textContent = 'No se pudo guardar el archivo. Prueba otra carpeta.'; }
-  finally { saving = false; saveButton.disabled = !current.text.trim(); }
+  }
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 10000);
+  return `Descarga solicitada · ${filename}`;
+}
+
+function keepDraft(draft, hasDeviceCopy = false) {
+  try {
+    if (storageScope) localStorage.setItem(`${draftsPrefix}${draft.id}`, JSON.stringify(draft));
+  } catch (error) {
+    if (!hasDeviceCopy) throw error;
+  }
+  const index = drafts.findIndex(item => item.id === draft.id);
+  if (index >= 0) drafts[index] = draft;
+  else drafts.unshift(draft);
+}
+
+function openSaveDialog(action = null) {
+  if (saving || saveDialog.open) return;
+  nextAction = action;
+  document.getElementById('save-heading').textContent = action ? '¿Guardar los cambios?' : 'Guardar en el Dispositivo';
+  document.getElementById('save-description').textContent = action && storageScope
+    ? 'Usa otro nombre para guardar una copia en Tus borradores.'
+    : 'Elige el nombre del archivo.';
+  confirmSave.textContent = action ? 'Guardar y continuar' : 'Guardar';
+  discardButton.hidden = !action;
+  saveName.value = current.name.trim() || 'Letra sin título';
+  saveError.hidden = true;
+  saveDialog.showModal();
+  saveName.select();
+}
+
+function leaveDraft(action) {
+  if (saving || saveDialog.open) return;
+  if (hasChanges()) openSaveDialog(action);
+  else action();
 }
 
 draftsPicker.addEventListener('change', () => {
   const draft = drafts.find(item => item.id === draftsPicker.value);
-  if (draft) selectDraft(draft);
+  draftsPicker.value = current.id;
+  if (draft && draft.id !== current.id) leaveDraft(() => selectDraft(draft));
 });
 
-document.getElementById('new-draft').addEventListener('click', () => {
-  const draft = newDraft();
-  drafts.unshift(draft);
-  selectDraft(draft);
+document.getElementById('new-draft').addEventListener('click', () => leaveDraft(() => {
+  selectDraft(newDraft());
   title.focus();
+}));
+
+document.getElementById('back').addEventListener('click', event => {
+  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (!hasChanges() && !saving)) return;
+  const href = event.currentTarget.href;
+  event.preventDefault();
+  leaveDraft(() => {
+    allowUnload = true;
+    location.assign(href);
+  });
 });
 
 document.getElementById('open-file').addEventListener('click', () => fileInput.click());
@@ -232,10 +409,67 @@ fileInput.addEventListener('change', async () => {
   try {
     const extension = file.name.match(/\.(txt|lrc)$/i);
     if (!extension) { statusMessage.textContent = 'Selecciona un archivo TXT o LRC.'; return; }
-    const draft = newDraft(file.name.slice(0, -extension[0].length), (await file.text()).replace(/^\uFEFF/, ''), extension[1].toLowerCase());
-    drafts.unshift(draft);
-    selectDraft(draft);
+    const source = current;
+    const text = (await file.text()).replace(/^\uFEFF/, '');
+    if (current !== source) return;
+    const draft = newDraft(file.name.slice(0, -extension[0].length), text, extension[1].toLowerCase());
+    leaveDraft(() => {
+      keepDraft(draft, true);
+      selectDraft(draft);
+    });
   } catch { statusMessage.textContent = 'No se pudo abrir la letra.'; }
+});
+
+document.getElementById('cancel-save').addEventListener('click', () => {
+  if (!saving) saveDialog.close();
+});
+saveDialog.addEventListener('cancel', event => {
+  if (saving) event.preventDefault();
+});
+discardButton.addEventListener('click', () => {
+  if (saving || !nextAction) return;
+  const action = nextAction;
+  clearRecovery(current.id);
+  saveDialog.close();
+  action();
+});
+saveForm.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (saving) return;
+  const name = saveName.value.trim();
+  if (!name) {
+    saveError.textContent = 'Escribe un nombre.';
+    saveError.hidden = false;
+    saveName.focus();
+    return;
+  }
+  const action = nextAction;
+  const toDevice = !action || !storageScope;
+  const saved = savedVersion();
+  const draft = { ...current, id: saved && name !== saved.name.trim() ? crypto.randomUUID() : current.id, name };
+  saving = true;
+  confirmSave.disabled = true;
+  saveError.hidden = true;
+  try {
+    const deviceStatus = toDevice ? await writeToDevice(name) : '';
+    if (toDevice && !deviceStatus) return;
+    keepDraft(draft, toDevice);
+    clearRecovery(current.id);
+    saveDialog.close();
+    if (action) action();
+    else {
+      selectDraft(draft);
+      statusMessage.textContent = deviceStatus;
+    }
+  } catch {
+    saveError.textContent = toDevice ? 'No se pudo guardar el archivo. Prueba otra carpeta.'
+      : 'No se pudo guardar el borrador. Puedes cancelar y guardar una copia en el dispositivo.';
+    saveError.hidden = false;
+  } finally {
+    saving = false;
+    confirmSave.disabled = false;
+    saveButton.disabled = !current.text.trim();
+  }
 });
 
 function insertSection(text) {
@@ -244,7 +478,7 @@ function insertSection(text) {
   const before = start > 0 && !lyrics.value.slice(0, start).endsWith('\n') ? '\n\n' : '';
   lyrics.setRangeText(`${before}${text}\n`, start, lyrics.selectionEnd, 'end');
   lyrics.focus();
-  recordLyrics();
+  recordLyrics(lyrics);
 }
 
 function insertChorus(text) {
@@ -277,25 +511,41 @@ chorusForm.addEventListener('submit', event => {
 
 lyricFields.forEach(field => {
   field.addEventListener('focus', () => { activeLyricField = field; });
-  field.addEventListener('input', recordLyrics);
+  field.addEventListener('input', event => {
+    if (!event.isComposing) recordLyrics(field, ['insertFromPaste', 'insertFromDrop'].includes(event.inputType));
+  });
+  field.addEventListener('compositionend', () => recordLyrics(field));
 });
 columnCount.addEventListener('change', () => {
   try { sessionStorage.setItem(layoutKey, columnCount.value); } catch { /* The selection still applies to this page. */ }
   renderLyrics();
 });
 wideEditor.addEventListener('change', () => {
+  const caret = document.activeElement === activeLyricField ? getCaret() : undefined;
   placeEditorControls();
-  renderLyrics();
+  renderLyrics(caret);
 });
+new ResizeObserver(() => {
+  if (!wideEditor.matches) return;
+  const caret = document.activeElement === activeLyricField ? getCaret() : undefined;
+  fitOverflow(current.text.replace(/\r\n?/g, '\n'), caret);
+}).observe(lyricColumns);
 title.addEventListener('input', recordTitle);
-saveButton.addEventListener('click', saveToDevice);
+saveButton.addEventListener('click', () => openSaveDialog());
 window.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    if (chorusDialog.open) chorusForm.requestSubmit();
-    else void saveToDevice();
+    if (saveDialog.open) saveForm.requestSubmit();
+    else if (chorusDialog.open) chorusForm.requestSubmit();
+    else if (current.text.trim()) openSaveDialog();
+  }
+});
+window.addEventListener('beforeunload', event => {
+  if (!allowUnload && hasChanges()) {
+    event.preventDefault();
+    event.returnValue = true;
   }
 });
 
 placeEditorControls();
-selectDraft(current);
+selectDraft(initialDraft ?? newDraft());

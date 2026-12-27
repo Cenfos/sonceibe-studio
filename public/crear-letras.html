@@ -88,5 +88,19 @@
       </div>
     </form>
   </dialog>
+  <dialog id="save-dialog" aria-labelledby="save-heading" aria-describedby="save-description">
+    <form id="save-form" method="dialog">
+      <h2 id="save-heading">¿Guardar los cambios?</h2>
+      <p id="save-description"></p>
+      <label for="save-name">Nombre para guardar</label>
+      <input id="save-name" type="text" required autofocus>
+      <p id="save-error" role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button id="cancel-save" type="button">Cancelar</button>
+        <button id="discard-changes" type="button">No guardar</button>
+        <button id="confirm-save" type="submit" class="primary">Guardar</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>
