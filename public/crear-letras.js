@@ -9,10 +9,17 @@ const layoutKey = 'sonceibe-lyrics-columns';
 const fileInput = document.getElementById('file');
 const statusMessage = document.getElementById('status');
 const saveButton = document.getElementById('save');
+const chorusButton = document.getElementById('insert-chorus');
+const editChorusButton = document.getElementById('edit-chorus');
+const chorusDialog = document.getElementById('chorus-dialog');
+const chorusForm = document.getElementById('chorus-form');
+const chorusHeading = document.getElementById('chorus-heading');
+const chorusText = document.getElementById('chorus-text');
+const saveChorusButton = document.getElementById('save-chorus');
 
 try {
   const savedCount = sessionStorage.getItem(layoutKey);
-  if (['1', '2', '3'].includes(savedCount)) columnCount.value = savedCount;
+  if (Array.from(columnCount.options).some(option => option.value === savedCount)) columnCount.value = savedCount;
 } catch { /* The column selector works without browser storage. */ }
 
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
@@ -73,6 +80,25 @@ function renderDrafts() {
   draftsPicker.value = current.id;
 }
 
+function getChorus() {
+  return typeof current.chorus === 'string' ? current.chorus.trim() : '';
+}
+
+function renderChorusActions() {
+  const hasChorus = Boolean(getChorus());
+  editChorusButton.hidden = !hasChorus;
+  chorusButton.setAttribute('aria-haspopup', hasChorus ? 'false' : 'dialog');
+}
+
+function openChorusEditor() {
+  const chorus = getChorus();
+  chorusHeading.textContent = chorus ? 'Editar estribillo' : 'Crear estribillo';
+  chorusText.value = chorus;
+  saveChorusButton.textContent = chorus ? 'Guardar cambios' : 'Guardar e insertar';
+  saveChorusButton.disabled = !chorus;
+  chorusDialog.showModal();
+}
+
 function renderLyrics() {
   const count = wideEditor.matches ? Number(columnCount.value) : 1;
   const lines = current.text.replace(/\r\n?/g, '\n').split('\n');
@@ -99,11 +125,13 @@ function renderLyrics() {
 }
 
 function selectDraft(draft) {
+  if (chorusDialog.open) chorusDialog.close();
   current = draft;
   title.value = draft.name;
   activeLyricField = lyricFields[0];
   renderLyrics();
   renderDrafts();
+  renderChorusActions();
   saveButton.disabled = saving || !draft.text.trim();
   rememberDrafts();
 }
@@ -196,14 +224,38 @@ fileInput.addEventListener('change', async () => {
   } catch { statusMessage.textContent = 'No se pudo abrir la letra.'; }
 });
 
-document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
+function insertSection(text) {
   const lyrics = activeLyricField;
   const start = lyrics.selectionStart;
   const before = start > 0 && !lyrics.value.slice(0, start).endsWith('\n') ? '\n\n' : '';
-  lyrics.setRangeText(`${before}[${button.dataset.section}]\n`, start, lyrics.selectionEnd, 'end');
+  lyrics.setRangeText(`${before}${text}\n`, start, lyrics.selectionEnd, 'end');
   lyrics.focus();
   recordLyrics();
+}
+
+document.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
+  insertSection(`[${button.dataset.section}]`);
 }));
+
+chorusButton.addEventListener('click', () => {
+  const chorus = getChorus();
+  if (chorus) insertSection(chorus);
+  else openChorusEditor();
+});
+editChorusButton.addEventListener('click', openChorusEditor);
+document.getElementById('cancel-chorus').addEventListener('click', () => chorusDialog.close());
+chorusText.addEventListener('input', () => { saveChorusButton.disabled = !chorusText.value.trim(); });
+chorusForm.addEventListener('submit', event => {
+  event.preventDefault();
+  const text = chorusText.value.trim();
+  if (!text) return;
+  const insertOnSave = !getChorus();
+  current.chorus = text;
+  renderChorusActions();
+  chorusDialog.close();
+  if (insertOnSave) insertSection(text);
+  else rememberDrafts();
+});
 
 lyricFields.forEach(field => {
   field.addEventListener('focus', () => { activeLyricField = field; });
@@ -219,7 +271,8 @@ saveButton.addEventListener('click', saveToDevice);
 window.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
-    void saveToDevice();
+    if (chorusDialog.open) chorusForm.requestSubmit();
+    else void saveToDevice();
   }
 });
 

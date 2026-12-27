@@ -33,8 +33,9 @@
           <label for="lyrics">Letra</label>
           <div class="sections" role="group" aria-label="Añadir una sección">
             <button type="button" data-section="Estrofa">Estrofa</button>
-            <button type="button" data-section="Estribillo">Estribillo</button>
+            <button id="insert-chorus" type="button" aria-haspopup="dialog">Estribillo</button>
             <button type="button" data-section="Puente">Puente</button>
+            <button id="edit-chorus" type="button" aria-haspopup="dialog" hidden>Editar estribillo</button>
           </div>
           <div id="layout-control" hidden>
             <label for="column-count">Vista</label>
@@ -42,6 +43,7 @@
               <option value="1">1 columna</option>
               <option value="2" selected>2 columnas</option>
               <option value="3">3 columnas</option>
+              <option value="4">4 columnas</option>
             </select>
           </div>
         </div>
@@ -58,6 +60,10 @@
             <label class="column-label" for="lyrics-3">Columna 3</label>
             <textarea id="lyrics-3" rows="15"></textarea>
           </div>
+          <div class="lyric-column" hidden>
+            <label class="column-label" for="lyrics-4">Columna 4</label>
+            <textarea id="lyrics-4" rows="15"></textarea>
+          </div>
         </div>
         <footer>
           <p id="status" role="status" aria-live="polite"></p>
@@ -66,5 +72,16 @@
       </section>
     </div>
   </main>
+  <dialog id="chorus-dialog" aria-labelledby="chorus-heading">
+    <form id="chorus-form" method="dialog">
+      <h2 id="chorus-heading">Crear estribillo</h2>
+      <label for="chorus-text">Texto del estribillo</label>
+      <textarea id="chorus-text" rows="5" required autofocus></textarea>
+      <div class="dialog-actions">
+        <button id="cancel-chorus" type="button">Cancelar</button>
+        <button id="save-chorus" type="submit" class="primary">Guardar e insertar</button>
+      </div>
+    </form>
+  </dialog>
 </body>
 </html>

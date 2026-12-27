@@ -45,37 +45,43 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   const first = page.getByLabel('Letra', { exact: true });
   const second = page.getByLabel('Columna 2', { exact: true });
   const third = page.getByLabel('Columna 3', { exact: true });
+  const fourth = page.getByLabel('Columna 4', { exact: true });
   const view = page.getByLabel('Vista', { exact: true });
   await expect(view).toHaveValue('2');
   await expect(second).toBeVisible();
   await expect(third).toBeHidden();
+  await expect(fourth).toBeHidden();
   const workspace = await page.locator('.workspace').boundingBox();
   expect(workspace?.width).toBeGreaterThan(1300);
 
-  await view.selectOption('3');
+  await view.selectOption('4');
   await page.locator('#file').setInputFiles({
     name: 'Mariña.lrc',
     mimeType: 'text/plain',
-    buffer: Buffer.from('[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:03.00]Terceira liña'),
+    buffer: Buffer.from('[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña'),
   });
   await expect(first).toHaveValue('[00:01.00]Primeira liña');
   await expect(second).toHaveValue('[00:02.00]Segunda liña');
   await expect(third).toHaveValue('[00:03.00]Terceira liña');
-  const [left, middle, right] = await Promise.all([first.boundingBox(), second.boundingBox(), third.boundingBox()]);
-  expect(left!.x + left!.width).toBeLessThan(middle!.x);
-  expect(middle!.x + middle!.width).toBeLessThan(right!.x);
-  expect(right!.y).toBe(left!.y);
+  await expect(fourth).toHaveValue('[00:04.00]Cuarta liña');
+  const boxes = await Promise.all([first, second, third, fourth].map(column => column.boundingBox()));
+  for (const [index, box] of boxes.entries()) {
+    expect(box!.y).toBe(boxes[0]!.y);
+    if (index > 0) expect(box!.x).toBeGreaterThan(boxes[index - 1]!.x + boxes[index - 1]!.width);
+  }
+  expect(boxes[3]!.x + boxes[3]!.width).toBeLessThan(1440);
 
   await second.fill('[00:02.00]Segunda liña\n[00:02.50]Mariña');
   await page.reload();
-  await expect(view).toHaveValue('3');
+  await expect(view).toHaveValue('4');
   await expect(second).toHaveValue('[00:02.00]Segunda liña\n[00:02.50]Mariña');
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(view).toBeHidden();
   await expect(second).toBeHidden();
   await expect(third).toBeHidden();
-  const fullLyric = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:02.50]Mariña\n[00:03.00]Terceira liña';
+  await expect(fourth).toBeHidden();
+  const fullLyric = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:02.50]Mariña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña';
   await expect(first).toHaveValue(fullLyric);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
@@ -84,6 +90,62 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Mariña.lrc');
   expect(await readFile(await download.path(), 'utf8')).toBe(fullLyric);
+});
+
+test('a draft chorus can be created, inserted at the cursor and edited for future repeats', async ({ page }) => {
+  await page.addInitScript(() => sessionStorage.setItem('sonceibe-lyrics-account', 'chorus-test'));
+  await page.goto('/studio/crear-letras.html');
+
+  const first = page.getByLabel('Letra', { exact: true });
+  const second = page.getByLabel('Columna 2', { exact: true });
+  const chorus = page.getByRole('button', { name: 'Estribillo', exact: true });
+  const edit = page.getByRole('button', { name: 'Editar estribillo', exact: true });
+  const dialog = page.getByRole('dialog');
+  const text = dialog.getByLabel('Texto del estribillo');
+  const original = 'Vento do norte\nLeva a miña voz';
+  const revised = 'Vento do norte\nLeva esta canción';
+
+  await page.getByLabel('Título', { exact: true }).fill('Proba de estribillo');
+  await first.fill('Primeira estrofa');
+  await second.fill('Segunda estrofa');
+  await second.press('End');
+  await chorus.click();
+  await expect(dialog).toHaveAccessibleName('Crear estribillo');
+  await expect(text).toBeFocused();
+  const create = dialog.getByRole('button', { name: 'Guardar e insertar', exact: true });
+  await expect(create).toBeDisabled();
+  await text.fill(original);
+  await create.click();
+  await expect(dialog).toBeHidden();
+  await expect(second).toHaveValue(`Segunda estrofa\n\n${original}\n`);
+
+  await page.reload();
+  await first.press('Control+End');
+  await chorus.click();
+  await expect(dialog).toBeHidden();
+  await expect(first).toHaveValue(`Primeira estrofa\n\n${original}\n`);
+
+  await edit.click();
+  await expect(dialog).toHaveAccessibleName('Editar estribillo');
+  await expect(text).toHaveValue(original);
+  await text.fill(revised);
+  await dialog.getByRole('button', { name: 'Guardar cambios' }).click();
+  await expect(second).toHaveValue(`Segunda estrofa\n\n${original}\n`);
+  await second.press('Control+End');
+  await chorus.click();
+  await expect(second).toHaveValue(`Segunda estrofa\n\n${original}\n${revised}\n`);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Nuevo borrador', exact: true }).click();
+  await expect(edit).toBeHidden();
+  await chorus.click();
+  await expect(dialog).toHaveAccessibleName('Crear estribillo');
+  await text.fill('Outro estribillo');
+  await dialog.getByRole('button', { name: 'Cancelar' }).click();
+  await expect(first).toHaveValue('');
+  await page.getByLabel('Abrir un borrador').selectOption({ label: 'Proba de estribillo' });
+  await edit.click();
+  await expect(text).toHaveValue(revised);
 });
 
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {
