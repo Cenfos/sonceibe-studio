@@ -54,30 +54,37 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await expect(sidebar.getByLabel('Título', { exact: true })).toBeVisible();
   await expect(sidebar.getByLabel('Vista', { exact: true })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Preestribillo', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Más secciones')).toBeHidden();
   await expect(sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true })).toBeVisible();
   await expect.poll(() => page.locator('.page-identity img').evaluate((logo: HTMLImageElement) => logo.naturalWidth)).toBeGreaterThan(0);
   const [brand, heading] = await Promise.all([
-    page.getByText('SonCeibe Studio', { exact: true }).boundingBox(),
+    page.getByRole('link', { name: 'SonCeibe Studio', exact: true }).boundingBox(),
     page.getByRole('heading', { name: 'Crear letras', exact: true }).boundingBox(),
   ]);
   expect(Math.abs((brand!.y + brand!.height / 2) - (heading!.y + heading!.height / 2))).toBeLessThan(1);
-  await expect(view).toHaveValue('2');
+  expect(Math.abs(heading!.x + heading!.width / 2 - 720)).toBeLessThan(1);
+  await expect(view).toHaveValue('4');
   await expect(second).toBeVisible();
-  await expect(third).toBeHidden();
-  await expect(fourth).toBeHidden();
+  await expect(third).toBeVisible();
+  await expect(fourth).toBeVisible();
   const workspace = await page.locator('.workspace').boundingBox();
   expect(workspace?.width).toBeGreaterThan(1300);
 
-  await view.selectOption('4');
+  await view.selectOption('2');
+  await expect(fourth).toBeHidden();
+  await page.reload();
+  await expect(view).toHaveValue('4');
+  const imported = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña';
   await page.locator('#file').setInputFiles({
     name: 'Mariña.lrc',
     mimeType: 'text/plain',
-    buffer: Buffer.from('[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña'),
+    buffer: Buffer.from(imported),
   });
-  await expect(first).toHaveValue('[00:01.00]Primeira liña');
-  await expect(second).toHaveValue('[00:02.00]Segunda liña');
-  await expect(third).toHaveValue('[00:03.00]Terceira liña');
-  await expect(fourth).toHaveValue('[00:04.00]Cuarta liña');
+  await expect(first).toHaveValue(imported);
+  await expect(second).toHaveValue('');
+  await expect(third).toHaveValue('');
+  await expect(fourth).toHaveValue('');
   const boxes = await Promise.all([first, second, third, fourth].map(column => column.boundingBox()));
   for (const [index, box] of boxes.entries()) {
     expect(box!.y).toBe(boxes[0]!.y);
@@ -90,13 +97,16 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect.poll(() => first.boundingBox().then(box => box?.height ?? 0)).toBeGreaterThan(610);
   const save = sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true });
-  await expect(save).toBeInViewport();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'Abrir en Studio', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'Copiar para Suno', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720);
 
-  await second.fill('[00:02.00]Segunda liña\n[00:02.50]Mariña');
+  const continuation = '[00:05.00]Mariña';
+  await second.fill(continuation);
   await page.reload();
   await expect(view).toHaveValue('4');
-  await expect(second).toHaveValue('[00:02.00]Segunda liña\n[00:02.50]Mariña');
+  await expect(second).toHaveValue(continuation);
 
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(view).toBeHidden();
@@ -106,7 +116,9 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   const editor = page.getByRole('region', { name: 'Editor de letras' });
   await expect(editor.getByLabel('Título', { exact: true })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
-  const fullLyric = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:02.50]Mariña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña';
+  await expect(editor.getByLabel('Más secciones')).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Preestribillo', exact: true })).toBeHidden();
+  const fullLyric = `${imported}\n${continuation}`;
   await expect(first).toHaveValue(fullLyric);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
 
@@ -176,7 +188,7 @@ test('a draft chorus can be created, inserted at the cursor and edited for futur
   await expect(text).toHaveValue(revised);
 });
 
-test('lyrics flow to the next column and a pasted song fits across the visible columns', async ({ page, context }) => {
+test('pasting fills the columns in order and only the last column scrolls', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.setViewportSize({ width: 1440, height: 720 });
   await page.addInitScript(() => {
@@ -202,16 +214,35 @@ test('lyrics flow to the next column and a pasted song fits across the visible c
 
   await page.getByRole('button', { name: 'Nuevo borrador', exact: true }).click();
   await page.getByRole('button', { name: 'No guardar', exact: true }).click();
-  const pasted = Array.from({ length: 48 }, (_, index) =>
-    index % 8 === 0 ? '[Estrofa]' : `Liña ${index + 1}, o vento leva as palabras`
-  ).join('\n') + '\n';
-  await page.evaluate(text => navigator.clipboard.writeText(text), pasted);
-  await first.press('Control+V');
   const columns = [first, second, page.getByLabel('Columna 3'), page.getByLabel('Columna 4')];
+  const paste = async (text: string) => {
+    await page.evaluate(value => navigator.clipboard.writeText(value), text);
+    await first.press('Control+V');
+  };
+  await paste('Primeira liña\nSegunda liña\nTerceira liña');
+  await expect(first).toHaveValue('Primeira liña\nSegunda liña\nTerceira liña');
+  for (const column of columns.slice(1)) await expect(column).toHaveValue('');
+
+  const lines = Array.from({ length: rows * 4 + 5 }, (_, index) => `Liña ${index + 1}`);
+  const fits = lines.slice(0, rows * 3 + 2).join('\n');
+  await first.press('Control+A');
+  await paste(fits);
+  await expect(columns[3]).toHaveValue(lines.slice(rows * 3, rows * 3 + 2).join('\n'));
   for (const column of columns) {
-    await expect(column).not.toHaveValue('');
     expect(await column.evaluate(field => field.scrollHeight - field.clientHeight)).toBeLessThanOrEqual(1);
   }
+
+  await page.getByRole('button', { name: 'Nuevo borrador', exact: true }).click();
+  await page.getByRole('button', { name: 'No guardar', exact: true }).click();
+  const pasted = lines.join('\n') + '\n';
+  await paste(pasted);
+  for (const [index, column] of columns.slice(0, 3).entries()) {
+    await expect(column).toHaveValue(lines.slice(index * rows, (index + 1) * rows).join('\n'));
+    expect(await column.evaluate(field => field.scrollHeight - field.clientHeight)).toBeLessThanOrEqual(1);
+  }
+  await expect(columns[3]).toHaveValue(lines.slice(rows * 3).join('\n') + '\n');
+  expect(await columns[3].evaluate(field => field.scrollHeight - field.clientHeight)).toBeGreaterThan(1);
+
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
   const dialog = page.getByRole('dialog');
@@ -257,6 +288,12 @@ test('leaving a changed song can cancel, save under a new name, or discard the e
   await expect(lyrics).toHaveValue('Primeira versión');
   await drafts.selectOption({ label: 'Copia de seguridad' });
   await expect(lyrics).toHaveValue('Versión revisada');
+
+  await lyrics.fill('Otro cambio');
+  await page.getByRole('link', { name: 'SonCeibe Studio', exact: true }).click();
+  await expect(prompt).toBeVisible();
+  await prompt.getByRole('button', { name: 'No guardar', exact: true }).click();
+  await expect(page).toHaveURL(/\/studio\/$/);
 });
 
 test('only the confirmed draft is deleted even when several have no title', async ({ page }) => {
@@ -308,14 +345,13 @@ test('new section labels copy to Suno and the saved song opens directly in Studi
   await page.getByRole('link', { name: 'Crear letras', exact: true }).click();
   await page.getByLabel('Título', { exact: true }).fill('Cantiga do mar');
   const lyrics = page.getByLabel('Letra', { exact: true });
-  const sections = page.getByLabel('Más secciones');
-  await sections.selectOption('Intro');
+  await page.getByRole('button', { name: 'Intro', exact: true }).click();
   await expect(lyrics).toHaveValue('[Intro]\n');
   await lyrics.pressSequentially('Medra a luz');
-  await sections.selectOption('Preestribillo');
+  await page.getByRole('button', { name: 'Preestribillo', exact: true }).click();
   await lyrics.pressSequentially('Chega o vento');
-  await sections.selectOption('Instrumental');
-  await sections.selectOption('Final');
+  await page.getByRole('button', { name: 'Instrumental', exact: true }).click();
+  await page.getByRole('button', { name: 'Final', exact: true }).click();
   await lyrics.pressSequentially('Volve o mar');
   const original = '[Intro]\nMedra a luz\n\n[Preestribillo]\nChega o vento\n\n[Instrumental]\n[Final]\nVolve o mar';
   await expect(lyrics).toHaveValue(original);

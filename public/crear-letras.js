@@ -1,4 +1,5 @@
 const draftsPicker = document.getElementById('drafts');
+const backLink = document.getElementById('back');
 const title = document.getElementById('title');
 const workspaceSidebar = document.getElementById('workspace-sidebar');
 const editorControls = document.getElementById('editor-controls');
@@ -8,7 +9,6 @@ const lyricFields = Array.from(lyricColumns.querySelectorAll('textarea'));
 const layoutControl = document.getElementById('layout-control');
 const columnCount = document.getElementById('column-count');
 const wideEditor = window.matchMedia('(min-width: 62rem)');
-const layoutKey = 'sonceibe-lyrics-columns';
 const fileInput = document.getElementById('file');
 const statusMessage = document.getElementById('status');
 const saveButton = document.getElementById('save');
@@ -37,14 +37,9 @@ meter.tabIndex = -1;
 meter.setAttribute('aria-hidden', 'true');
 lyricFields[0].parentElement.append(meter);
 
-try {
-  const savedCount = sessionStorage.getItem(layoutKey);
-  if (Array.from(columnCount.options).some(option => option.value === savedCount)) columnCount.value = savedCount;
-} catch { /* The column selector works without browser storage. */ }
-
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
-  document.getElementById('back').hidden = true;
+  backLink.removeAttribute('href');
   openStudioButton.hidden = true;
 }
 
@@ -167,16 +162,11 @@ function placeEditorControls() {
   if (document.activeElement !== focused) focused?.focus();
 }
 
-function splitByLines(text, count) {
+function restoreLegacyColumns(text, count) {
   const lines = text.split('\n');
-  const lastWrittenLine = lines.findLastIndex(line => line.length > 0);
-  const savedCuts = current.columnCuts;
-  const hasSavedCuts = Array.isArray(savedCuts) && savedCuts.length === count - 1
-    && savedCuts.every((cut, index) => Number.isInteger(cut) && cut >= (savedCuts[index - 1] ?? 0) && cut <= lines.length);
-  const cuts = hasSavedCuts ? savedCuts : Array.from({ length: count - 1 }, (_, index) => {
-    const cut = Math.ceil((index + 1) * (lastWrittenLine + 1) / count);
-    return cut <= lastWrittenLine ? cut : lines.length;
-  });
+  const cuts = current.columnCuts;
+  if (!Array.isArray(cuts) || cuts.length !== count - 1
+    || !cuts.every((cut, index) => Number.isInteger(cut) && cut >= (cuts[index - 1] ?? 0) && cut <= lines.length)) return;
   return [...cuts, lines.length].flatMap((end, index) => {
     const start = cuts[index - 1] ?? 0;
     if (start === lines.length) return [];
@@ -237,7 +227,7 @@ function hasOverflow() {
   return lyricFields.slice(0, columnCountVisible()).some(field => field.scrollHeight > field.clientHeight + 1);
 }
 
-function fitColumns(text, keepLines = true) {
+function fitColumns(text) {
   const count = columnCountVisible();
   const fitted = [];
   let remaining = text;
@@ -256,8 +246,19 @@ function fitColumns(text, keepLines = true) {
       if (meter.scrollHeight <= meter.clientHeight + 1) low = length;
       else high = length - 1;
     }
-    const lastBreak = remaining.lastIndexOf('\n', low);
-    let end = keepLines && lastBreak >= 0 ? lastBreak : low;
+    let end = low;
+    if (/\S/.test(remaining[end - 1] ?? '') && /\S/.test(remaining[end] ?? '')) {
+      const gap = Math.max(...[' ', '\t', '\n'].map(char => remaining.lastIndexOf(char, end - 1)));
+      if (gap >= 0) {
+        const wordStart = gap + (remaining[gap] === '\n' ? 0 : 1);
+        // Keep a wrapped word together if the preceding rows still use the same height.
+        meter.style.height = '0px';
+        meter.value = remaining.slice(0, end);
+        const usedHeight = meter.scrollHeight;
+        meter.value = remaining.slice(0, wordStart);
+        if (meter.scrollHeight >= usedHeight - 1) end = wordStart;
+      }
+    }
     // Keep an emoji's surrogate pair together when a wrapped line spans two columns.
     if (/[\uDC00-\uDFFF]/.test(remaining[end] ?? '')) end--;
     if (end < 0 || (end === 0 && !remaining.startsWith('\n'))) break;
@@ -271,7 +272,6 @@ function fitColumns(text, keepLines = true) {
 function fitOverflow(text, caret) {
   if (columnCountVisible() < 2 || !hasOverflow()) return;
   setColumns(fitColumns(text), caret);
-  if (hasOverflow()) setColumns(fitColumns(text, false), caret);
 }
 
 function renderLyrics(caret) {
@@ -279,7 +279,7 @@ function renderLyrics(caret) {
   const text = current.text.replace(/\r\n?/g, '\n');
   lyricColumns.dataset.columns = count;
   layoutControl.hidden = !wideEditor.matches;
-  setColumns(restoreColumns(text, count) ?? splitByLines(text, count), caret);
+  setColumns(restoreColumns(text, count) ?? restoreLegacyColumns(text, count) ?? [{ text, separator: '' }], caret);
   fitOverflow(text, caret);
   if (lyricFields.indexOf(activeLyricField) >= count) activeLyricField = lyricFields[0];
 }
@@ -302,7 +302,7 @@ function recordTitle() {
   rememberDrafts();
 }
 
-function recordLyrics(field, balance = false) {
+function recordLyrics(field, reflow = false) {
   const count = columnCountVisible();
   const values = lyricFields.slice(0, count).map(input => input.value);
   const last = Math.max(parts.length - 1, values.findLastIndex(value => value.length > 0));
@@ -313,8 +313,8 @@ function recordLyrics(field, balance = false) {
   current.text = parts.map(part => part.text + part.separator).join('');
   const caret = getCaret(field);
   delete current.columnCuts;
-  if (balance && count > 1) setColumns(splitByLines(current.text, count), caret);
-  fitOverflow(current.text, caret);
+  if (reflow && count > 1) setColumns(fitColumns(current.text), caret);
+  else fitOverflow(current.text, caret);
   if (count > 1) {
     current.columnLayout = { count, cuts: parts.slice(0, -1).map(part => [part.text.length, part.separator]) };
   } else {
@@ -390,7 +390,7 @@ function leaveDraft(action) {
 }
 
 function openLyricsInStudio(draft) {
-  const destination = new URL(document.getElementById('back').href);
+  const destination = new URL(backLink.href);
   destination.searchParams.set('desde', 'letra');
   try {
     sessionStorage.setItem('sonceibe-pending-lyrics-v1', JSON.stringify({
@@ -489,9 +489,10 @@ document.getElementById('new-draft').addEventListener('click', () => leaveDraft(
   title.focus();
 }));
 
-document.getElementById('back').addEventListener('click', event => {
-  if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || (!hasChanges() && !saving)) return;
-  const href = event.currentTarget.href;
+backLink.addEventListener('click', event => {
+  if (!backLink.href || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey
+    || (!hasChanges() && !saving)) return;
+  const href = backLink.href;
   event.preventDefault();
   leaveDraft(() => {
     allowUnload = true;
@@ -618,10 +619,7 @@ lyricFields.forEach(field => {
   });
   field.addEventListener('compositionend', () => recordLyrics(field));
 });
-columnCount.addEventListener('change', () => {
-  try { sessionStorage.setItem(layoutKey, columnCount.value); } catch { /* The selection still applies to this page. */ }
-  renderLyrics();
-});
+columnCount.addEventListener('change', () => renderLyrics());
 wideEditor.addEventListener('change', () => {
   const caret = document.activeElement === activeLyricField ? getCaret() : undefined;
   placeEditorControls();
