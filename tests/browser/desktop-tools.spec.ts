@@ -1,7 +1,14 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chooseReelFragment, downloadDesktopReel, openReelExport } from '../reel-ui';
+
+async function lyricRowCapacity(column: Locator) {
+  return column.evaluate(field => {
+    const style = getComputedStyle(field);
+    return Math.floor((field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight));
+  });
+}
 
 test('the Windows home offers an update action and opens an editor that saves lyrics locally', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept());
@@ -200,10 +207,7 @@ test('pasting fills the columns in order and only the last column scrolls', asyn
 
   const first = page.getByLabel('Letra', { exact: true });
   const second = page.getByLabel('Columna 2', { exact: true });
-  const rows = await first.evaluate(field => {
-    const style = getComputedStyle(field);
-    return Math.floor((field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight));
-  });
+  const rows = await lyricRowCapacity(first);
   const fullColumn = Array.from({ length: rows }, (_, index) => `Verso ${index + 1}`).join('\n');
   await first.fill(fullColumn);
   await first.press('Control+End');
@@ -251,6 +255,55 @@ test('pasting fills the columns in order and only the last column scrolls', asyn
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Copia de la canción.txt');
   expect(await readFile(await download.path(), 'utf8')).toBe(pasted);
+});
+
+test('deleting lyrics pulls lines forward from every following column', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 720 });
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sonceibe-lyrics-account', 'deletion-flow-test');
+    Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
+  });
+  await page.goto('/studio/crear-letras.html');
+  const first = page.getByLabel('Letra', { exact: true });
+  const second = page.getByLabel('Columna 2', { exact: true });
+  const columns = [first, second, page.getByLabel('Columna 3'), page.getByLabel('Columna 4')];
+  const rows = await lyricRowCapacity(first);
+  const lines = Array.from({ length: rows * 3 + 9 }, (_, index) => `Liña ${index + 1}`);
+  const expectColumnsInOrder = async () => {
+    for (const [index, column] of columns.entries()) {
+      await expect(column).toHaveValue(lines.slice(index * rows, (index + 1) * rows).join('\n'));
+    }
+  };
+  await first.fill(lines.join('\n'));
+  await expectColumnsInOrder();
+
+  const cursor = lines.slice(0, 3).join('\n').length + 1;
+  const end = lines.slice(0, 5).join('\n').length + 1;
+  await first.evaluate((field: HTMLTextAreaElement, selection) => field.setSelectionRange(...selection), [cursor, end] as const);
+  await first.press('Delete');
+  lines.splice(3, 2);
+  await expectColumnsInOrder();
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(cursor);
+
+  const secondTail = lines.slice(rows, rows * 2 - 2).join('\n').length + 1;
+  await second.evaluate((field: HTMLTextAreaElement, start) => field.setSelectionRange(start, field.value.length), secondTail);
+  await second.press('Delete');
+  lines.splice(rows * 2 - 2, 2);
+  await expectColumnsInOrder();
+
+  await first.press('Control+A');
+  await first.press('Delete');
+  lines.splice(0, rows);
+  await expectColumnsInOrder();
+  await expect(first).toBeFocused();
+  expect(await first.evaluate((field: HTMLTextAreaElement) => field.selectionStart)).toBe(0);
+
+  const downloadReady = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Guardar', exact: true }).click();
+  const download = await downloadReady;
+  expect(await readFile(await download.path(), 'utf8')).toBe(lines.join('\n'));
 });
 
 test('leaving a changed song can cancel, save under a new name, or discard the edits', async ({ page }) => {

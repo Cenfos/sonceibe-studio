@@ -304,16 +304,26 @@ function recordTitle() {
 
 function recordLyrics(field, reflow = false) {
   const count = columnCountVisible();
+  const index = lyricFields.indexOf(field);
+  const previous = parts[index]?.text ?? '';
+  const pullsTextForward = index < parts.length - 1 && field.value.length < previous.length;
+  const removedWholeColumn = !field.value && (index === 0 || parts[index - 1]?.separator === '\n');
+  const leftLineBreak = field.value.endsWith('\n') && !previous.endsWith('\n');
+  // A column break is hidden in the editor. Avoid leaving an extra blank line
+  // when a deletion already includes the end of the visible column.
+  const removeBreak = pullsTextForward && field.selectionStart === field.value.length
+    && (removedWholeColumn || leftLineBreak);
   const values = lyricFields.slice(0, count).map(input => input.value);
   const last = Math.max(parts.length - 1, values.findLastIndex(value => value.length > 0));
-  parts = values.slice(0, last + 1).map((text, index) => ({
+  parts = values.slice(0, last + 1).map((text, column) => ({
     text,
-    separator: index < last ? (index < parts.length - 1 ? parts[index].separator : '\n') : '',
+    separator: column === last || (column === index && removeBreak) ? ''
+      : (column < parts.length - 1 ? parts[column].separator : '\n'),
   }));
   current.text = parts.map(part => part.text + part.separator).join('');
   const caret = getCaret(field);
   delete current.columnCuts;
-  if (reflow && count > 1) setColumns(fitColumns(current.text), caret);
+  if ((reflow || pullsTextForward) && count > 1) setColumns(fitColumns(current.text), caret);
   else fitOverflow(current.text, caret);
   if (count > 1) {
     current.columnLayout = { count, cuts: parts.slice(0, -1).map(part => [part.text.length, part.separator]) };
