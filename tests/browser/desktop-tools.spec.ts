@@ -54,6 +54,8 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await expect(sidebar.getByLabel('Título', { exact: true })).toBeVisible();
   await expect(sidebar.getByLabel('Vista', { exact: true })).toBeVisible();
   await expect(sidebar.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('button', { name: 'Preestribillo', exact: true })).toBeVisible();
+  await expect(page.getByLabel('Más secciones')).toBeHidden();
   await expect(sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true })).toBeVisible();
   await expect.poll(() => page.locator('.page-identity img').evaluate((logo: HTMLImageElement) => logo.naturalWidth)).toBeGreaterThan(0);
   const [brand, heading] = await Promise.all([
@@ -61,14 +63,17 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
     page.getByRole('heading', { name: 'Crear letras', exact: true }).boundingBox(),
   ]);
   expect(Math.abs((brand!.y + brand!.height / 2) - (heading!.y + heading!.height / 2))).toBeLessThan(1);
-  await expect(view).toHaveValue('2');
+  await expect(view).toHaveValue('4');
   await expect(second).toBeVisible();
-  await expect(third).toBeHidden();
-  await expect(fourth).toBeHidden();
+  await expect(third).toBeVisible();
+  await expect(fourth).toBeVisible();
   const workspace = await page.locator('.workspace').boundingBox();
   expect(workspace?.width).toBeGreaterThan(1300);
 
-  await view.selectOption('4');
+  await view.selectOption('2');
+  await expect(fourth).toBeHidden();
+  await page.reload();
+  await expect(view).toHaveValue('4');
   await page.locator('#file').setInputFiles({
     name: 'Mariña.lrc',
     mimeType: 'text/plain',
@@ -90,7 +95,9 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect.poll(() => first.boundingBox().then(box => box?.height ?? 0)).toBeGreaterThan(610);
   const save = sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true });
-  await expect(save).toBeInViewport();
+  await expect(save).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'Abrir en Studio', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(sidebar.getByRole('button', { name: 'Copiar para Suno', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await page.evaluate(() => document.documentElement.scrollHeight)).toBe(720);
 
   await second.fill('[00:02.00]Segunda liña\n[00:02.50]Mariña');
@@ -106,6 +113,8 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   const editor = page.getByRole('region', { name: 'Editor de letras' });
   await expect(editor.getByLabel('Título', { exact: true })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Estribillo', exact: true })).toBeVisible();
+  await expect(editor.getByLabel('Más secciones')).toBeVisible();
+  await expect(editor.getByRole('button', { name: 'Preestribillo', exact: true })).toBeHidden();
   const fullLyric = '[00:01.00]Primeira liña\n[00:02.00]Segunda liña\n[00:02.50]Mariña\n[00:03.00]Terceira liña\n[00:04.00]Cuarta liña';
   await expect(first).toHaveValue(fullLyric);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
@@ -308,14 +317,13 @@ test('new section labels copy to Suno and the saved song opens directly in Studi
   await page.getByRole('link', { name: 'Crear letras', exact: true }).click();
   await page.getByLabel('Título', { exact: true }).fill('Cantiga do mar');
   const lyrics = page.getByLabel('Letra', { exact: true });
-  const sections = page.getByLabel('Más secciones');
-  await sections.selectOption('Intro');
+  await page.getByRole('button', { name: 'Intro', exact: true }).click();
   await expect(lyrics).toHaveValue('[Intro]\n');
   await lyrics.pressSequentially('Medra a luz');
-  await sections.selectOption('Preestribillo');
+  await page.getByRole('button', { name: 'Preestribillo', exact: true }).click();
   await lyrics.pressSequentially('Chega o vento');
-  await sections.selectOption('Instrumental');
-  await sections.selectOption('Final');
+  await page.getByRole('button', { name: 'Instrumental', exact: true }).click();
+  await page.getByRole('button', { name: 'Final', exact: true }).click();
   await lyrics.pressSequentially('Volve o mar');
   const original = '[Intro]\nMedra a luz\n\n[Preestribillo]\nChega o vento\n\n[Instrumental]\n[Final]\nVolve o mar';
   await expect(lyrics).toHaveValue(original);

@@ -8,7 +8,6 @@ const lyricFields = Array.from(lyricColumns.querySelectorAll('textarea'));
 const layoutControl = document.getElementById('layout-control');
 const columnCount = document.getElementById('column-count');
 const wideEditor = window.matchMedia('(min-width: 62rem)');
-const layoutKey = 'sonceibe-lyrics-columns';
 const fileInput = document.getElementById('file');
 const statusMessage = document.getElementById('status');
 const saveButton = document.getElementById('save');
@@ -36,11 +35,6 @@ meter.className = 'lyric-measure';
 meter.tabIndex = -1;
 meter.setAttribute('aria-hidden', 'true');
 lyricFields[0].parentElement.append(meter);
-
-try {
-  const savedCount = sessionStorage.getItem(layoutKey);
-  if (Array.from(columnCount.options).some(option => option.value === savedCount)) columnCount.value = savedCount;
-} catch { /* The column selector works without browser storage. */ }
 
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
@@ -618,10 +612,7 @@ lyricFields.forEach(field => {
   });
   field.addEventListener('compositionend', () => recordLyrics(field));
 });
-columnCount.addEventListener('change', () => {
-  try { sessionStorage.setItem(layoutKey, columnCount.value); } catch { /* The selection still applies to this page. */ }
-  renderLyrics();
-});
+columnCount.addEventListener('change', () => renderLyrics());
 wideEditor.addEventListener('change', () => {
   const caret = document.activeElement === activeLyricField ? getCaret() : undefined;
   placeEditorControls();
