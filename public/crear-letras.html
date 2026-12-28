@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Crear letras · SonCeibe Studio</title>
-  <link rel="stylesheet" href="crear-letras.css?v=2">
-  <script src="crear-letras.js?v=4" defer></script>
+  <link rel="stylesheet" href="crear-letras.css?v=3">
+  <script src="crear-letras.js?v=5" defer></script>
 </head>
 <body>
   <main>
@@ -15,47 +15,46 @@
         <img src="crear-letras.webp" width="36" height="36" alt="">
         <span class="brand">SonCeibe Studio</span>
       </a>
-      <h1>Crear letras</h1>
+      <h1 data-i18n>Crear letras</h1>
+      <select id="page-language" aria-label="Idioma de la página" data-i18n-label>
+        <option value="gl" lang="gl">Galego</option>
+        <option value="es" lang="es" selected>Español</option>
+      </select>
     </header>
     <div class="workspace">
-      <aside id="workspace-sidebar" aria-label="Biblioteca de letras">
-        <h2>Tus borradores</h2>
-        <label for="drafts">Abrir un borrador</label>
+      <aside id="workspace-sidebar" aria-label="Biblioteca de letras" data-i18n-label>
+        <h2 data-i18n>Tus borradores</h2>
+        <label for="drafts" data-i18n>Abrir un borrador</label>
         <select id="drafts"></select>
-        <button id="delete-draft" class="danger" type="button" aria-haspopup="dialog" disabled>Eliminar borrador</button>
-        <button id="new-draft" type="button">Nuevo borrador</button>
-        <button id="open-file" type="button">Abrir TXT o LRC</button>
+        <button id="delete-draft" class="danger" type="button" aria-haspopup="dialog" data-i18n disabled>Eliminar borrador</button>
+        <button id="new-draft" type="button" data-i18n>Nuevo borrador</button>
+        <button id="open-file" type="button" data-i18n>Abrir TXT o LRC</button>
         <input id="file" type="file" accept=".txt,.lrc,text/plain" hidden>
       </aside>
-      <section aria-label="Editor de letras">
+      <section aria-label="Editor de letras" data-i18n-label>
         <div id="editor-controls">
           <div class="title-field">
             <label for="title">Título</label>
-            <input id="title" type="text" autocomplete="off" placeholder="Nombre de la canción">
+            <input id="title" type="text" autocomplete="off" placeholder="Nombre de la canción" data-i18n-placeholder>
           </div>
           <div class="editor-toolbar">
             <div class="lyric-heading">
               <label for="lyrics">Letra</label>
-              <select id="spelling-language" aria-label="Idioma del corrector">
-                <option value="es">Corrector: Español</option>
-                <option value="gl">Corrector: Galego</option>
-                <option value="">Sin corrector</option>
-              </select>
             </div>
             <p id="spelling-error" class="dialog-error" role="status" hidden></p>
-            <div class="sections" role="group" aria-label="Añadir una sección">
+            <div class="sections" role="group" aria-label="Añadir una sección" data-i18n-label>
               <button class="desktop-section" type="button" data-section="Intro">Intro</button>
               <button type="button" data-section="Estrofa">Estrofa</button>
-              <button class="desktop-section" type="button" data-section="Preestribillo">Preestribillo</button>
-              <button id="insert-chorus" type="button" aria-haspopup="dialog">Estribillo</button>
-              <button type="button" data-section="Puente">Puente</button>
+              <button class="desktop-section" type="button" data-section="Preestribillo" data-i18n>Preestribillo</button>
+              <button id="insert-chorus" type="button" aria-haspopup="dialog" data-i18n>Estribillo</button>
+              <button type="button" data-section="Puente" data-i18n>Puente</button>
               <button class="desktop-section" type="button" data-section="Instrumental">Instrumental</button>
               <button class="desktop-section" type="button" data-section="Final">Final</button>
-              <button id="edit-chorus" type="button" aria-haspopup="dialog" hidden>Editar estribillo</button>
-              <select id="extra-section" aria-label="Más secciones">
-                <option value="">Más secciones</option>
+              <button id="edit-chorus" type="button" aria-haspopup="dialog" data-i18n hidden>Editar estribillo</button>
+              <select id="extra-section" aria-label="Más secciones" data-i18n-label>
+                <option value="" data-i18n>Más secciones</option>
                 <option value="Intro">Intro</option>
-                <option value="Preestribillo">Preestribillo</option>
+                <option value="Preestribillo" data-i18n>Preestribillo</option>
                 <option value="Instrumental">Instrumental</option>
                 <option value="Final">Final</option>
               </select>
@@ -74,7 +73,7 @@
         <div id="lyric-columns" class="lyric-columns" data-columns="1">
           <div class="lyric-column">
             <span class="column-label first-column-label" aria-hidden="true">Columna 1</span>
-            <textarea id="lyrics" rows="15" placeholder="Escribe o pega aquí la letra de tu canción" spellcheck="false" autocorrect="off"></textarea>
+            <textarea id="lyrics" rows="15" placeholder="Escribe o pega aquí la letra de tu canción" data-i18n-placeholder spellcheck="false" autocorrect="off"></textarea>
           </div>
           <div class="lyric-column" hidden>
             <label class="column-label" for="lyrics-2">Columna 2</label>
@@ -91,7 +90,7 @@
         </div>
         <footer id="save-controls">
           <p id="status" role="status" aria-live="polite"></p>
-          <button id="save" type="button" class="primary">Guardar en el Dispositivo</button>
+          <button id="save" type="button" class="primary" data-i18n>Guardar en el Dispositivo</button>
           <div class="destination-actions">
             <button id="open-studio" type="button" disabled>Abrir en Studio</button>
             <button id="copy-suno" type="button" disabled>Copiar para Suno</button>
@@ -102,8 +101,8 @@
   </main>
   <div id="spelling-suggestions" class="spelling-suggestions" role="region" aria-labelledby="spelling-suggestions-heading" hidden>
     <div class="spelling-suggestions-heading">
-      <strong id="spelling-suggestions-heading">Diccionario</strong>
-      <button id="close-spelling-suggestions" type="button" aria-label="Cerrar sugerencias">×</button>
+      <strong id="spelling-suggestions-heading" data-i18n>Diccionario</strong>
+      <button id="close-spelling-suggestions" type="button" aria-label="Cerrar sugerencias" data-i18n-label>×</button>
     </div>
     <p id="spelling-suggestion-word"></p>
     <div id="spelling-alternatives" aria-live="polite" hidden>
@@ -131,12 +130,12 @@
   </div>
   <dialog id="chorus-dialog" aria-labelledby="chorus-heading">
     <form id="chorus-form" method="dialog">
-      <h2 id="chorus-heading">Crear estribillo</h2>
-      <label for="chorus-text">Texto del estribillo</label>
+      <h2 id="chorus-heading" data-i18n>Crear estribillo</h2>
+      <label for="chorus-text" data-i18n>Texto del estribillo</label>
       <textarea id="chorus-text" rows="5" required autofocus></textarea>
       <div class="dialog-actions">
         <button id="cancel-chorus" type="button">Cancelar</button>
-        <button id="save-chorus" type="submit" class="primary">Guardar e insertar</button>
+        <button id="save-chorus" type="submit" class="primary" data-i18n>Guardar e insertar</button>
       </div>
     </form>
   </dialog>
@@ -146,13 +145,13 @@
       <label for="suno-text">Letra para copiar</label>
       <textarea id="suno-text" rows="8" readonly autofocus></textarea>
       <div class="dialog-actions">
-        <button class="primary" type="submit">Cerrar</button>
+        <button class="primary" type="submit" data-i18n>Cerrar</button>
       </div>
     </form>
   </dialog>
   <dialog id="delete-dialog" aria-labelledby="delete-heading" aria-describedby="delete-description">
     <form id="delete-form" method="dialog">
-      <h2 id="delete-heading">¿Eliminar el borrador?</h2>
+      <h2 id="delete-heading" data-i18n>¿Eliminar el borrador?</h2>
       <p id="delete-description"></p>
       <p id="delete-error" class="dialog-error" role="alert" hidden></p>
       <div class="dialog-actions">
@@ -163,15 +162,15 @@
   </dialog>
   <dialog id="save-dialog" aria-labelledby="save-heading" aria-describedby="save-description">
     <form id="save-form" method="dialog">
-      <h2 id="save-heading">¿Guardar los cambios?</h2>
+      <h2 id="save-heading" data-i18n>¿Guardar los cambios?</h2>
       <p id="save-description"></p>
-      <label for="save-name">Nombre para guardar</label>
+      <label for="save-name" data-i18n>Nombre para guardar</label>
       <input id="save-name" type="text" required autofocus>
       <p id="save-error" class="dialog-error" role="alert" hidden></p>
       <div class="dialog-actions">
         <button id="cancel-save" type="button">Cancelar</button>
-        <button id="discard-changes" type="button">No guardar</button>
-        <button id="confirm-save" type="submit" class="primary">Guardar</button>
+        <button id="discard-changes" type="button" data-i18n>No guardar</button>
+        <button id="confirm-save" type="submit" class="primary" data-i18n>Guardar</button>
       </div>
     </form>
   </dialog>

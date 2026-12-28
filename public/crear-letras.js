@@ -1,3 +1,97 @@
+const galician = {
+  'Idioma de la página': 'Idioma da páxina',
+  'Tus borradores': 'Os teus borradores',
+  'Nuevo borrador': 'Novo borrador',
+  'Abrir TXT o LRC': 'Abrir TXT ou LRC',
+  'Sin título': 'Sen título',
+  'Nombre de la canción': 'Nome da canción',
+  'Escribe o pega aquí la letra de tu canción': 'Escribe ou pega aquí a letra da túa canción',
+  'Añadir una sección': 'Engadir unha sección',
+  'Más secciones': 'Máis seccións',
+  'Preestribillo': 'Prerretrouso',
+  'Estribillo': 'Retrouso',
+  'Puente': 'Ponte',
+  'Crear estribillo': 'Crear retrouso',
+  'Editar estribillo': 'Editar retrouso',
+  'Texto del estribillo': 'Texto do retrouso',
+  'Guardar e insertar': 'Gardar e inserir',
+  'Guardar cambios': 'Gardar os cambios',
+  'Guardar en el Dispositivo': 'Gardar no dispositivo',
+  '¿Guardar los cambios?': 'Gardar os cambios?',
+  'Nombre para guardar': 'Nome para gardar',
+  'Usa otro nombre para guardar una copia en Tus borradores.': 'Usa outro nome para gardar unha copia nos teus borradores.',
+  'Elige el nombre del archivo.': 'Escolle o nome do ficheiro.',
+  'Guardar': 'Gardar',
+  'Guardar y continuar': 'Gardar e continuar',
+  'No guardar': 'Non gardar',
+  'Letra sin título': 'Letra sen título',
+  'Guardado en el dispositivo · {name}': 'Gardado no dispositivo · {name}',
+  'Descarga solicitada · {name}': 'Descarga solicitada · {name}',
+  'Escribe un nombre.': 'Escribe un nome.',
+  'No se pudo guardar el archivo. Prueba otra carpeta.': 'Non se puido gardar o ficheiro. Proba noutro cartafol.',
+  'No se pudo guardar el borrador. Puedes cancelar y guardar una copia en el dispositivo.': 'Non se puido gardar o borrador. Podes cancelar e gardar unha copia no dispositivo.',
+  'Cambios pendientes. Puedes guardar una copia en el dispositivo.': 'Cambios pendentes. Podes gardar unha copia no dispositivo.',
+  'Cambios pendientes de guardar': 'Cambios pendentes de gardar',
+  'Borrador guardado en este dispositivo': 'Borrador gardado neste dispositivo',
+  'Guarda una copia en el dispositivo.': 'Garda unha copia no dispositivo.',
+  '¿Eliminar el borrador?': 'Eliminar o borrador?',
+  'Se eliminará «{name}» de Tus borradores.{pending}': 'Eliminarase «{name}» dos teus borradores.{pending}',
+  ' También se eliminarán sus cambios pendientes.': ' Tamén se eliminarán os cambios pendentes.',
+  'No se pudo eliminar el borrador. Puedes volver a intentarlo.': 'Non se puido eliminar o borrador. Podes volver intentalo.',
+  'Selecciona un archivo TXT o LRC.': 'Escolle un ficheiro TXT ou LRC.',
+  'No se pudo abrir la letra.': 'Non se puido abrir a letra.',
+  'No se pudo preparar la letra. Puedes guardarla como archivo e importarla en Studio.': 'Non se puido preparar a letra. Podes gardala como ficheiro e importala en Studio.',
+  'La letra es demasiado larga para abrirla directamente. Guárdala como archivo para importarla.': 'A letra é demasiado longa para abrila directamente. Gárdaa como ficheiro para importala.',
+  'Cerrar': 'Pechar',
+  'Diccionario': 'Dicionario',
+  'Cerrar sugerencias': 'Pechar as suxestións',
+  'No se pudo cargar el corrector.': 'Non se puido cargar o corrector.',
+  'Ignorar en esta letra': 'Ignorar nesta letra',
+  'Volver a revisar': 'Revisar de novo',
+  'Guardar en mi diccionario': 'Gardar no meu dicionario',
+  'Quitar de mi diccionario': 'Quitar do meu dicionario',
+  'No se pudo guardar la elección en este dispositivo.': 'Non se puido gardar a elección neste dispositivo.',
+  'Palabra guardada en mi diccionario.': 'Palabra gardada no meu dicionario.',
+  'Palabra ignorada en esta letra.': 'Palabra ignorada nesta letra.',
+  'Palabra pendiente de revisión.': 'Palabra pendente de revisión.',
+  'No se pudieron consultar las alternativas.': 'Non se puideron consultar as alternativas.',
+  'El diccionario no ofrece alternativas para esta palabra.': 'O dicionario non ofrece alternativas para esta palabra.',
+  'Escribe una palabra para buscar.': 'Escribe unha palabra para buscar.',
+  'No se pudo cargar el repertorio de sinónimos.': 'Non se puido cargar o repertorio de sinónimos.',
+  'No hay coincidencias en {source}. Si es un verbo, prueba en infinitivo.': 'Non hai coincidencias en {source}. Se é un verbo, proba en infinitivo.',
+  'Consultar en la Real Academia Galega ↗': 'Consultar na Real Academia Galega ↗',
+};
+const languageKey = 'sonceibe-lyrics-language-v1';
+const languageSelect = document.getElementById('page-language');
+const localizedLabels = [
+  ['data-i18n', null],
+  ['data-i18n-label', 'aria-label'],
+  ['data-i18n-placeholder', 'placeholder'],
+].flatMap(([marker, attribute]) => Array.from(document.querySelectorAll(`[${marker}]`), element => ({
+  element,
+  attribute,
+  text: attribute ? element.getAttribute(attribute) : element.textContent.trim(),
+})));
+let pageLanguage = 'es';
+try {
+  const savedLanguage = localStorage.getItem(languageKey) ?? localStorage.getItem('sonceibe-lyrics-spelling-v1');
+  if (savedLanguage === 'gl' || savedLanguage === 'es') pageLanguage = savedLanguage;
+} catch { /* The language can still be changed for the current page. */ }
+
+function translate(message, values) {
+  const localized = pageLanguage === 'gl' ? galician[message] ?? message : message;
+  return values ? localized.replace(/\{(\w+)\}/g, (_, key) => values[key]) : localized;
+}
+
+function renderPageLanguage() {
+  document.documentElement.lang = pageLanguage;
+  languageSelect.value = pageLanguage;
+  for (const { element, attribute, text } of localizedLabels) {
+    if (attribute) element.setAttribute(attribute, translate(text));
+    else element.textContent = translate(text);
+  }
+}
+
 const draftsPicker = document.getElementById('drafts');
 const backLink = document.getElementById('back');
 const title = document.getElementById('title');
@@ -19,7 +113,6 @@ const lyricViews = lyricFields.map(field => {
   input.append(field, highlight);
   return { column, field, highlight, highlightedText: '', highlightedErrors: noMisspellings, spelling: null };
 });
-const spellingLanguage = document.getElementById('spelling-language');
 const spellingError = document.getElementById('spelling-error');
 const spellingPanel = document.getElementById('spelling-suggestions');
 const spellingPanelWord = document.getElementById('spelling-suggestion-word');
@@ -35,14 +128,12 @@ const synonymWord = document.getElementById('synonym-word');
 const synonymStatus = document.getElementById('synonym-status');
 const synonymList = document.getElementById('synonym-list');
 const synonymAcademy = document.getElementById('synonym-academy');
-const spellingKey = 'sonceibe-lyrics-spelling-v1';
 let spellingWorker;
 let spellingTimer;
 let spellingRequest;
 let suggestionRequest;
 let synonymRequest;
 let spellingId = 0;
-let lookupLanguage = 'es';
 let personalWords = new Set();
 let ignoredWords = new Set();
 const layoutControl = document.getElementById('layout-control');
@@ -50,6 +141,7 @@ const columnCount = document.getElementById('column-count');
 const wideEditor = window.matchMedia('(min-width: 62rem)');
 const fileInput = document.getElementById('file');
 const statusMessage = document.getElementById('status');
+let editorStatus = [''];
 const saveButton = document.getElementById('save');
 const openStudioButton = document.getElementById('open-studio');
 const copySunoButton = document.getElementById('copy-suno');
@@ -75,11 +167,6 @@ meter.className = 'lyric-measure';
 meter.tabIndex = -1;
 meter.setAttribute('aria-hidden', 'true');
 lyricViews[0].column.append(meter);
-
-try {
-  const savedLanguage = localStorage.getItem(spellingKey);
-  if (['', 'es', 'gl'].includes(savedLanguage)) spellingLanguage.value = savedLanguage;
-} catch { /* The language can still be changed for the current page. */ }
 
 const isDesktop = location.hostname === 'tauri.localhost' || location.protocol === 'tauri:';
 if (isDesktop) {
@@ -157,12 +244,17 @@ function clearRecovery(draftId) {
   } catch { /* Drafts already saved remain available. */ }
 }
 
+function showStatus(message, values) {
+  editorStatus = [message, values];
+  statusMessage.textContent = translate(message, values);
+}
+
 function rememberDrafts() {
   const dirty = hasChanges();
   deleteDraftButton.disabled = !dirty && !savedVersion();
   openStudioButton.disabled = copySunoButton.disabled = !current.text.trim();
   if (!storageScope) {
-    statusMessage.textContent = dirty ? 'Cambios pendientes. Puedes guardar una copia en el dispositivo.' : '';
+    showStatus(dirty ? 'Cambios pendientes. Puedes guardar una copia en el dispositivo.' : '');
     return;
   }
   try {
@@ -170,14 +262,14 @@ function rememberDrafts() {
     localStorage.setItem(selectedKey, current.id);
     if (dirty) localStorage.setItem(recoveryPrefix + current.id, JSON.stringify(current));
     else clearRecovery(current.id);
-    statusMessage.textContent = dirty ? 'Cambios pendientes de guardar'
-      : savedVersion() ? 'Borrador guardado en este dispositivo' : '';
-  } catch { statusMessage.textContent = 'Guarda una copia en el dispositivo.'; }
+    showStatus(dirty ? 'Cambios pendientes de guardar'
+      : savedVersion() ? 'Borrador guardado en este dispositivo' : '');
+  } catch { showStatus('Guarda una copia en el dispositivo.'); }
 }
 
 function renderDrafts() {
   const list = savedVersion() ? drafts.map(draft => draft.id === current.id ? current : draft) : [current, ...drafts];
-  draftsPicker.replaceChildren(...list.map(draft => new Option(draft.name.trim() || 'Sin título', draft.id)));
+  draftsPicker.replaceChildren(...list.map(draft => new Option(draft.name.trim() || translate('Sin título'), draft.id)));
   draftsPicker.value = current.id;
 }
 
@@ -193,9 +285,9 @@ function renderChorusActions() {
 
 function openChorusEditor() {
   const chorus = getChorus();
-  chorusHeading.textContent = chorus ? 'Editar estribillo' : 'Crear estribillo';
+  chorusHeading.textContent = translate(chorus ? 'Editar estribillo' : 'Crear estribillo');
   chorusText.value = chorus;
-  saveChorusButton.textContent = chorus ? 'Guardar cambios' : 'Guardar e insertar';
+  saveChorusButton.textContent = translate(chorus ? 'Guardar cambios' : 'Guardar e insertar');
   saveChorusButton.disabled = !chorus;
   chorusDialog.showModal();
 }
@@ -259,7 +351,8 @@ function updateLyricHighlight(view) {
   if (view.highlightedText !== text || view.highlightedErrors !== errors) {
     view.highlightedText = text;
     view.highlightedErrors = errors;
-    const marks = [...text.matchAll(/\[(?:Intro|Estrofa|Verse|Preestribillo|Pre-Chorus|Estribillo|Chorus|Puente|Bridge|Instrumental|Final|Outro)(?:[ \t]+\d+)?\]/gi)]
+    const marks = [...text.matchAll(/\[([^\[\]\r\n]+?)(?:[ \t]+\d+)?\]/g)]
+      .filter(tag => sunoSections.has(tag[1].toLowerCase()))
       .map(tag => ({ index: tag.index, size: tag[0].length, className: 'lyric-tag' }));
     for (const [index, size] of errors) marks.push({ index, size, className: 'lyric-misspelling' });
     marks.sort((a, b) => a.index - b.index);
@@ -287,7 +380,7 @@ function updateLyricHighlight(view) {
 }
 
 function showSpellingError() {
-  spellingError.textContent = 'No se pudo cargar el corrector.';
+  spellingError.textContent = translate('No se pudo cargar el corrector.');
   spellingError.hidden = false;
   spellingWorker?.terminate();
   spellingWorker = undefined;
@@ -333,11 +426,11 @@ function wordAtSelection(field) {
 }
 
 function localWordKey(word) {
-  return word.trim().normalize('NFC').toLocaleLowerCase(lookupLanguage);
+  return word.trim().normalize('NFC').toLocaleLowerCase(pageLanguage);
 }
 
 function spellingWordStorageKey(personal) {
-  return personal ? personalWordsPrefix + lookupLanguage : `${ignoredWordsPrefix}${current.id}:${lookupLanguage}`;
+  return personal ? personalWordsPrefix + pageLanguage : `${ignoredWordsPrefix}${current.id}:${pageLanguage}`;
 }
 
 function readWordChoices(key) {
@@ -364,8 +457,8 @@ function renderSpellingWordActions() {
   spellingAlternatives.hidden = !misspelled;
   spellingWordActions.hidden = !misspelled && !personal && !ignored;
   spellingIgnore.hidden = personal;
-  spellingIgnore.textContent = ignored ? 'Volver a revisar' : 'Ignorar en esta letra';
-  spellingRemember.textContent = personal ? 'Quitar de mi diccionario' : 'Guardar en mi diccionario';
+  spellingIgnore.textContent = translate(ignored ? 'Volver a revisar' : 'Ignorar en esta letra');
+  spellingRemember.textContent = translate(personal ? 'Quitar de mi diccionario' : 'Guardar en mi diccionario');
 }
 
 function updateWordChoice(personal) {
@@ -379,7 +472,7 @@ function updateWordChoice(personal) {
   try {
     localStorage.setItem(key, JSON.stringify([...choices]));
   } catch {
-    spellingWordStatus.textContent = 'No se pudo guardar la elección en este dispositivo.';
+    spellingWordStatus.textContent = translate('No se pudo guardar la elección en este dispositivo.');
     positionSpellingSuggestions();
     return;
   }
@@ -393,9 +486,9 @@ function updateWordChoice(personal) {
       updateLyricHighlight(view);
     });
   }
-  spellingWordStatus.textContent = added
+  spellingWordStatus.textContent = translate(added
     ? (personal ? 'Palabra guardada en mi diccionario.' : 'Palabra ignorada en esta letra.')
-    : 'Palabra pendiente de revisión.';
+    : 'Palabra pendiente de revisión.');
   renderSpellingWordActions();
   positionSpellingSuggestions();
   spellingRequest = undefined;
@@ -414,14 +507,14 @@ function openSpellingSuggestions(view, x, y) {
   suggestionRequest = { id: ++spellingId, field, text: field.value, word, start: match.index, misspelled, x, y };
   spellingPanelWord.textContent = word;
   spellingWordStatus.hidden = true;
-  spellingPanelStatus.textContent = 'Buscando alternativas…';
+  spellingPanelStatus.textContent = translate('Buscando alternativas…');
   spellingPanelList.replaceChildren();
   spellingPanelList.hidden = true;
   synonymWord.value = word;
   renderSpellingWordActions();
   spellingPanel.hidden = false;
   lookUpSynonyms();
-  if (misspelled && suggestionRequest) sendSpellingRequest({ id: suggestionRequest.id, language: lookupLanguage, word });
+  if (misspelled && suggestionRequest) sendSpellingRequest({ id: suggestionRequest.id, language: pageLanguage, word });
   return true;
 }
 
@@ -431,10 +524,10 @@ function lookUpSynonyms() {
   synonymRequest = { id: ++spellingId, word: synonym };
   synonymList.replaceChildren();
   synonymList.hidden = true;
-  synonymStatus.textContent = synonym ? 'Buscando sinónimos…' : 'Escribe una palabra para buscar.';
+  synonymStatus.textContent = translate(synonym ? 'Buscando sinónimos…' : 'Escribe una palabra para buscar.');
   updateSynonymAcademyLink();
   positionSpellingSuggestions();
-  if (synonym) sendSpellingRequest({ id: synonymRequest.id, language: lookupLanguage, synonym });
+  if (synonym) sendSpellingRequest({ id: synonymRequest.id, language: pageLanguage, synonym });
 }
 
 function updateSynonymAcademyLink(term = synonymWord.value) {
@@ -442,9 +535,9 @@ function updateSynonymAcademyLink(term = synonymWord.value) {
   synonymAcademy.hidden = !/[\p{L}\p{M}]/u.test(word);
   if (synonymAcademy.hidden) return;
   const encoded = encodeURIComponent(word);
-  const galician = lookupLanguage === 'gl';
-  synonymAcademy.textContent = galician ? 'Consultar en la Real Academia Galega ↗' : 'Consultar en la RAE ↗';
-  synonymAcademy.href = galician
+  const isGalician = pageLanguage === 'gl';
+  synonymAcademy.textContent = translate(isGalician ? 'Consultar en la Real Academia Galega ↗' : 'Consultar en la RAE ↗');
+  synonymAcademy.href = isGalician
     ? `https://academia.gal/dicionario/-/termo/sinonimos/${encoded}`
     : `https://dle.rae.es/${encoded}`;
 }
@@ -464,18 +557,18 @@ function renderSpellingSuggestions({ error, suggestions = [] }) {
     closeSpellingSuggestions();
     return;
   }
-  spellingPanelStatus.textContent = error ? 'No se pudieron consultar las alternativas.'
-    : suggestions.length ? '' : 'El diccionario no ofrece alternativas para esta palabra.';
+  spellingPanelStatus.textContent = translate(error ? 'No se pudieron consultar las alternativas.'
+    : suggestions.length ? '' : 'El diccionario no ofrece alternativas para esta palabra.');
   displayWords(spellingPanelList, suggestions);
 }
 
 function receiveSpelling({ data }) {
   if (data.id === synonymRequest?.id && suggestionRequest) {
     const synonyms = data.synonyms ?? [];
-    const source = lookupLanguage === 'gl' ? 'Galnet' : 'OpenThesaurus';
-    synonymStatus.textContent = data.error ? 'No se pudo cargar el repertorio de sinónimos.'
+    const source = pageLanguage === 'gl' ? 'Galnet' : 'OpenThesaurus';
+    synonymStatus.textContent = data.error ? translate('No se pudo cargar el repertorio de sinónimos.')
       : synonyms.length ? (data.lemma ? `${source} · ${data.lemma}` : source)
-        : `No hay coincidencias en ${source}. Si es un verbo, prueba en infinitivo.`;
+        : translate('No hay coincidencias en {source}. Si es un verbo, prueba en infinitivo.', { source });
     if (data.lemma && synonymRequest.word === synonymWord.value.trim()) updateSynonymAcademyLink(data.lemma);
     displayWords(synonymList, synonyms);
     return;
@@ -499,8 +592,8 @@ function receiveSpelling({ data }) {
         const request = suggestionRequest;
         const misspelled = view.spelling.ranges.some(([start]) => start === request.start);
         if (misspelled && !request.misspelled) {
-          spellingPanelStatus.textContent = 'Buscando alternativas…';
-          sendSpellingRequest({ id: request.id, language: lookupLanguage, word: request.word });
+          spellingPanelStatus.textContent = translate('Buscando alternativas…');
+          sendSpellingRequest({ id: request.id, language: pageLanguage, word: request.word });
         }
         request.misspelled = misspelled;
         renderSpellingWordActions();
@@ -525,25 +618,24 @@ function sendSpellingRequest(request) {
 }
 
 function scheduleSpelling() {
-  const language = spellingLanguage.value;
+  const language = pageLanguage;
   const texts = lyricFields.map(field => field.value);
   if (spellingRequest?.language === language && texts.every((text, index) => text === spellingRequest.texts[index])) return;
   const request = { id: ++spellingId, language, texts, accepted: [...personalWords, ...ignoredWords] };
   spellingRequest = request;
   clearTimeout(spellingTimer);
-  if (!language || !texts.some(text => text.trim())) return;
+  if (!texts.some(text => text.trim())) return;
   spellingTimer = setTimeout(() => sendSpellingRequest(request), 200);
 }
 
-function useSpellingLanguage() {
+function restartSpelling() {
   closeSpellingSuggestions();
   spellingWorker?.terminate();
   spellingWorker = undefined;
-  lookupLanguage = spellingLanguage.value || lookupLanguage;
   loadWordChoices();
   spellingError.hidden = true;
   lyricViews.forEach(view => {
-    view.field.lang = spellingLanguage.value || 'es';
+    view.field.lang = pageLanguage;
     view.spelling = null;
     updateLyricHighlight(view);
   });
@@ -698,7 +790,7 @@ function selectDraft(draft) {
 
 function recordTitle() {
   current.name = title.value;
-  draftsPicker.selectedOptions[0].text = current.name.trim() || 'Sin título';
+  draftsPicker.selectedOptions[0].text = current.name.trim() || translate('Sin título');
   rememberDrafts();
 }
 
@@ -761,7 +853,7 @@ async function writeToDevice(name) {
       const writer = await handle.createWritable();
       try { await writer.write(blob); await writer.close(); }
       catch (error) { await writer.abort().catch(() => {}); throw error; }
-      return `Guardado en el dispositivo · ${handle.name}`;
+      return ['Guardado en el dispositivo · {name}', { name: handle.name }];
     } catch (error) {
       if (error.name === 'AbortError') return;
       if (error.name !== 'SecurityError' && error.name !== 'NotSupportedError') throw error;
@@ -775,7 +867,7 @@ async function writeToDevice(name) {
   link.click();
   link.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-  return `Descarga solicitada · ${filename}`;
+  return ['Descarga solicitada · {name}', { name: filename }];
 }
 
 function keepDraft(draft, hasDeviceCopy = false) {
@@ -792,13 +884,13 @@ function keepDraft(draft, hasDeviceCopy = false) {
 function openSaveDialog(action = null) {
   if (saving || saveDialog.open || deleteDialog.open) return;
   nextAction = action;
-  document.getElementById('save-heading').textContent = action ? '¿Guardar los cambios?' : 'Guardar en el Dispositivo';
-  document.getElementById('save-description').textContent = action && storageScope
+  document.getElementById('save-heading').textContent = translate(action ? '¿Guardar los cambios?' : 'Guardar en el Dispositivo');
+  document.getElementById('save-description').textContent = translate(action && storageScope
     ? 'Usa otro nombre para guardar una copia en Tus borradores.'
-    : 'Elige el nombre del archivo.';
-  confirmSave.textContent = action ? 'Guardar y continuar' : 'Guardar';
+    : 'Elige el nombre del archivo.');
+  confirmSave.textContent = translate(action ? 'Guardar y continuar' : 'Guardar');
   discardButton.hidden = !action;
-  saveName.value = current.name.trim() || 'Letra sin título';
+  saveName.value = current.name.trim() || translate('Letra sin título');
   saveError.hidden = true;
   saveDialog.showModal();
   saveName.select();
@@ -821,7 +913,7 @@ function openLyricsInStudio(draft) {
       format: draft.format,
     }));
   } catch {
-    statusMessage.textContent = 'No se pudo preparar la letra. Puedes guardarla como archivo e importarla en Studio.';
+    showStatus('No se pudo preparar la letra. Puedes guardarla como archivo e importarla en Studio.');
     return;
   }
   allowUnload = true;
@@ -830,15 +922,18 @@ function openLyricsInStudio(draft) {
 
 openStudioButton.addEventListener('click', () => {
   if (current.text.length > 200000) {
-    statusMessage.textContent = 'La letra es demasiado larga para abrirla directamente. Guárdala como archivo para importarla.';
+    showStatus('La letra es demasiado larga para abrirla directamente. Guárdala como archivo para importarla.');
     return;
   }
   leaveDraft(openLyricsInStudio);
 });
 
 const sunoSections = new Map([
-  ['intro', 'Intro'], ['estrofa', 'Verse'], ['verse', 'Verse'], ['preestribillo', 'Pre-Chorus'],
-  ['estribillo', 'Chorus'], ['puente', 'Bridge'], ['instrumental', 'Instrumental'], ['final', 'Outro'],
+  ['intro', 'Intro'], ['estrofa', 'Verse'], ['verse', 'Verse'],
+  ['preestribillo', 'Pre-Chorus'], ['prerretrouso', 'Pre-Chorus'], ['pre-chorus', 'Pre-Chorus'],
+  ['estribillo', 'Chorus'], ['retrouso', 'Chorus'], ['chorus', 'Chorus'],
+  ['puente', 'Bridge'], ['ponte', 'Bridge'], ['bridge', 'Bridge'],
+  ['instrumental', 'Instrumental'], ['final', 'Outro'], ['outro', 'Outro'],
 ]);
 
 function lyricsForSuno(draft) {
@@ -864,7 +959,7 @@ copySunoButton.addEventListener('click', async () => {
   const text = lyricsForSuno(current);
   try {
     await navigator.clipboard.writeText(text);
-    statusMessage.textContent = 'Letra copiada para Suno';
+    showStatus('Letra copiada para Suno');
   } catch {
     const dialog = document.getElementById('suno-copy-dialog');
     const field = document.getElementById('suno-text');
@@ -881,9 +976,9 @@ draftsPicker.addEventListener('change', () => {
 });
 
 deleteDraftButton.addEventListener('click', () => {
-  const name = (savedVersion()?.name ?? current.name).trim() || 'Sin título';
-  const pending = hasChanges() ? ' También se eliminarán sus cambios pendientes.' : '';
-  document.getElementById('delete-description').textContent = `Se eliminará «${name}» de Tus borradores.${pending}`;
+  const name = (savedVersion()?.name ?? current.name).trim() || translate('Sin título');
+  const pending = hasChanges() ? translate(' También se eliminarán sus cambios pendientes.') : '';
+  document.getElementById('delete-description').textContent = translate('Se eliminará «{name}» de Tus borradores.{pending}', { name, pending });
   deleteError.hidden = true;
   deleteDialog.showModal();
 });
@@ -899,7 +994,7 @@ document.getElementById('delete-form').addEventListener('submit', event => {
       if (index >= 0) localStorage.removeItem(draftsPrefix + id);
     }
   } catch {
-    deleteError.textContent = 'No se pudo eliminar el borrador. Puedes volver a intentarlo.';
+    deleteError.textContent = translate('No se pudo eliminar el borrador. Puedes volver a intentarlo.');
     deleteError.hidden = false;
     return;
   }
@@ -909,7 +1004,7 @@ document.getElementById('delete-form').addEventListener('submit', event => {
   } catch { /* The draft has already been deleted. */ }
   deleteDialog.close();
   selectDraft(drafts[index] ?? drafts[index - 1] ?? drafts[0] ?? newDraft());
-  statusMessage.textContent = 'Borrador eliminado';
+  showStatus('Borrador eliminado');
   if (drafts.length) draftsPicker.focus();
   else title.focus();
 });
@@ -937,7 +1032,7 @@ fileInput.addEventListener('change', async () => {
   if (!file) return;
   try {
     const extension = file.name.match(/\.(txt|lrc)$/i);
-    if (!extension) { statusMessage.textContent = 'Selecciona un archivo TXT o LRC.'; return; }
+    if (!extension) { showStatus('Selecciona un archivo TXT o LRC.'); return; }
     const source = current;
     const text = (await file.text()).replace(/^\uFEFF/, '');
     if (current !== source) return;
@@ -946,7 +1041,7 @@ fileInput.addEventListener('change', async () => {
       keepDraft(draft, true);
       selectDraft(draft);
     });
-  } catch { statusMessage.textContent = 'No se pudo abrir la letra.'; }
+  } catch { showStatus('No se pudo abrir la letra.'); }
 });
 
 document.getElementById('cancel-save').addEventListener('click', () => {
@@ -967,7 +1062,7 @@ saveForm.addEventListener('submit', async event => {
   if (saving) return;
   const name = saveName.value.trim();
   if (!name) {
-    saveError.textContent = 'Escribe un nombre.';
+    saveError.textContent = translate('Escribe un nombre.');
     saveError.hidden = false;
     saveName.focus();
     return;
@@ -980,7 +1075,7 @@ saveForm.addEventListener('submit', async event => {
   confirmSave.disabled = true;
   saveError.hidden = true;
   try {
-    const deviceStatus = toDevice ? await writeToDevice(name) : '';
+    const deviceStatus = toDevice ? await writeToDevice(name) : undefined;
     if (toDevice && !deviceStatus) return;
     keepDraft(draft, toDevice);
     clearRecovery(current.id);
@@ -988,11 +1083,11 @@ saveForm.addEventListener('submit', async event => {
     if (action) action(draft);
     else {
       selectDraft(draft);
-      statusMessage.textContent = deviceStatus;
+      showStatus(...deviceStatus);
     }
   } catch {
-    saveError.textContent = toDevice ? 'No se pudo guardar el archivo. Prueba otra carpeta.'
-      : 'No se pudo guardar el borrador. Puedes cancelar y guardar una copia en el dispositivo.';
+    saveError.textContent = translate(toDevice ? 'No se pudo guardar el archivo. Prueba otra carpeta.'
+      : 'No se pudo guardar el borrador. Puedes cancelar y guardar una copia en el dispositivo.');
     saveError.hidden = false;
   } finally {
     saving = false;
@@ -1012,12 +1107,14 @@ function insertSection(text) {
 }
 
 function insertChorus(text) {
-  insertSection(/^\[Estribillo\](?:\n|$)/.test(text) ? text : `[Estribillo]\n${text}`);
+  const marker = /^\[(?:Estribillo|Retrouso)\](?=\n|$)/i;
+  const label = `[${translate('Estribillo')}]`;
+  insertSection(marker.test(text) ? text.replace(marker, label) : `${label}\n${text}`);
 }
 
 function insertSongSection(section) {
   if (section !== 'Estrofa') {
-    insertSection(`[${section}]`);
+    insertSection(`[${translate(section)}]`);
     return;
   }
   let verse = 0n;
@@ -1139,9 +1236,13 @@ new ResizeObserver(() => {
   fitOverflow(current.text.replace(/\r\n?/g, '\n'), caret);
 }).observe(lyricColumns);
 title.addEventListener('input', recordTitle);
-spellingLanguage.addEventListener('change', () => {
-  try { localStorage.setItem(spellingKey, spellingLanguage.value); } catch { /* Keep the choice on this page. */ }
-  useSpellingLanguage();
+languageSelect.addEventListener('change', () => {
+  pageLanguage = languageSelect.value;
+  try { localStorage.setItem(languageKey, pageLanguage); } catch { /* Keep the choice on this page. */ }
+  renderPageLanguage();
+  renderDrafts();
+  showStatus(...editorStatus);
+  restartSpelling();
 });
 saveButton.addEventListener('click', () => openSaveDialog());
 window.addEventListener('keydown', event => {
@@ -1164,6 +1265,7 @@ window.addEventListener('beforeunload', event => {
   }
 });
 
+renderPageLanguage();
 placeEditorControls();
 selectDraft(initialDraft ?? newDraft());
-useSpellingLanguage();
+restartSpelling();

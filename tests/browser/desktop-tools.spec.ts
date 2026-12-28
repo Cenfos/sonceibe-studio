@@ -57,6 +57,7 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   const third = page.getByLabel('Columna 3', { exact: true });
   const fourth = page.getByLabel('Columna 4', { exact: true });
   const view = page.getByLabel('Vista', { exact: true });
+  const language = page.locator('header').getByRole('combobox', { name: /^Idioma / });
   const sidebar = page.getByRole('complementary', { name: 'Biblioteca de letras' });
   await expect(sidebar.getByLabel('Título', { exact: true })).toBeVisible();
   await expect(sidebar.getByLabel('Vista', { exact: true })).toBeVisible();
@@ -68,12 +69,14 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await expect(page.getByLabel('Más secciones')).toBeHidden();
   await expect(sidebar.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true })).toBeVisible();
   await expect.poll(() => page.locator('.page-identity img').evaluate((logo: HTMLImageElement) => logo.naturalWidth)).toBeGreaterThan(0);
-  const [brand, heading] = await Promise.all([
+  const [brand, heading, languageBox] = await Promise.all([
     page.getByRole('link', { name: 'SonCeibe Studio', exact: true }).boundingBox(),
     page.getByRole('heading', { name: 'Crear letras', exact: true }).boundingBox(),
+    language.boundingBox(),
   ]);
   expect(Math.abs((brand!.y + brand!.height / 2) - (heading!.y + heading!.height / 2))).toBeLessThan(1);
   expect(Math.abs(heading!.x + heading!.width / 2 - 720)).toBeLessThan(1);
+  expect(languageBox!.x).toBeGreaterThan(heading!.x + heading!.width);
   await expect(view).toHaveValue('4');
   await expect(second).toBeVisible();
   await expect(third).toBeVisible();
@@ -130,7 +133,13 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
   await expect(editor.getByRole('button', { name: 'Preestribillo', exact: true })).toBeHidden();
   const fullLyric = `${imported}\n${continuation}`;
   await expect(first).toHaveValue(fullLyric);
+  await expect(language).toBeInViewport({ ratio: 1 });
+  await language.selectOption('gl');
+  await expect(editor.getByRole('button', { name: 'Retrouso', exact: true })).toBeVisible();
+  await expect(editor.getByLabel('Máis seccións')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await language.selectOption('es');
+  await expect(first).toHaveValue(fullLyric);
 
   const downloadReady = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
@@ -493,14 +502,61 @@ test('verse numbering continues across columns and is preserved by the Suno copy
   await expect(copy.getByLabel('Letra para copiar')).toHaveValue('[Verse 1]\nEntre a brétema\n[Verse 2]\nHai unha luz\n\n[Verse 3]\n');
 });
 
-test('Galician and Spanish spellcheck offer alternatives without changing the lyrics', async ({ page }) => {
+test('the header language restores the previous preference and keeps an edited draft intact', async ({ page, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.addInitScript(() => {
+    sessionStorage.setItem('sonceibe-lyrics-account', 'language-test');
+    localStorage.setItem('sonceibe-lyrics-spelling-v1', 'gl');
+  });
+  page.on('dialog', dialog => dialog.accept());
   await page.goto('/studio/crear-letras.html');
-  const language = page.getByLabel('Idioma del corrector');
+
+  const language = page.locator('header').getByRole('combobox', { name: /^Idioma / });
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  await expect(language).toHaveValue('gl');
+  await expect(page.getByPlaceholder('Nome da canción')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Gardar no dispositivo' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Ponte', exact: true }).click();
+  await lyrics.pressSequentially('Chega a luz');
+  await page.getByRole('button', { name: 'Retrouso', exact: true }).click();
+  const chorus = page.getByRole('dialog', { name: 'Crear retrouso' });
+  await chorus.getByLabel('Texto do retrouso').fill('Outra vez');
+  await chorus.getByRole('button', { name: 'Gardar e inserir' }).click();
+  const written = '[Ponte]\nChega a luz\n\n[Retrouso]\nOutra vez\n';
+  await expect(lyrics).toHaveValue(written);
+  await expect(page.locator('.lyric-tag')).toHaveText(['[Ponte]', '[Retrouso]']);
+
+  await page.getByRole('button', { name: 'Novo borrador' }).click();
+  const save = page.getByRole('dialog', { name: 'Gardar os cambios?' });
+  await expect(save.getByLabel('Nome para gardar')).toHaveValue('Letra sen título');
+  await save.getByRole('button', { name: 'Cancelar' }).click();
+
+  await language.selectOption('es');
+  await expect(page.getByPlaceholder('Nombre de la canción')).toBeVisible();
+  await expect(lyrics).toHaveValue(written);
+  await expect(lyrics).toHaveAttribute('lang', 'es');
+  await page.getByRole('button', { name: 'Copiar para Suno' }).click();
+  await expect.poll(async () => (await page.evaluate(() => navigator.clipboard.readText())).replace(/\r\n/g, '\n'))
+    .toBe('[Bridge]\nChega a luz\n\n[Chorus]\nOutra vez\n');
+
+  await page.reload();
+  await expect(language).toHaveValue('es');
+  await expect(lyrics).toHaveValue(written);
+});
+
+test('the page language configures Galician and Spanish spellcheck without changing the lyrics', async ({ page }) => {
+  await page.goto('/studio/crear-letras.html');
+  const language = page.locator('header').getByRole('combobox', { name: /^Idioma / });
   const lyrics = page.getByLabel('Letra', { exact: true });
   const underlined = page.locator('.lyric-misspelling');
-  const suggestions = page.getByRole('region', { name: 'Diccionario' });
+  const suggestions = page.getByRole('region', { name: /^(Diccionario|Dicionario)$/ });
 
+  await expect(language).toHaveValue('es');
+  await expect(page.getByLabel('Idioma del corrector')).toHaveCount(0);
   await language.selectOption('gl');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'gl');
+  await expect(page.getByRole('heading', { name: 'Os teus borradores' })).toBeVisible();
   const galician = '[Estrofa 1]\nMañá irei á beiramar.\nBeiramarr.';
   await lyrics.fill(galician);
   await expect(underlined).toHaveText(['Beiramarr']);
@@ -516,11 +572,13 @@ test('Galician and Spanish spellcheck offer alternatives without changing the ly
   await expect(suggestions).toBeInViewport();
   await galicianOption.click();
   await expect(lyrics).toHaveValue(galician);
-  await suggestions.getByRole('button', { name: 'Cerrar sugerencias' }).click();
+  await suggestions.getByRole('button', { name: 'Pechar as suxestións' }).click();
   await expect(suggestions).toBeHidden();
   await expect(lyrics).toBeFocused();
 
   await language.selectOption('es');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'es');
+  await expect(page.getByRole('heading', { name: 'Tus borradores' })).toBeVisible();
   const spanish = '[Estrofa 1]\nLa canción empieza mañana.\nLa cansión.';
   await lyrics.fill(spanish);
   await expect(underlined).toHaveText(['cansión']);
@@ -535,10 +593,6 @@ test('Galician and Spanish spellcheck offer alternatives without changing the ly
   await expect(lyrics).toHaveValue(spanish);
   await lyrics.press('Escape');
   await expect(suggestions).toBeHidden();
-
-  await language.selectOption('');
-  await expect(underlined).toHaveCount(0);
-  await expect(lyrics).toHaveValue(spanish);
 });
 
 test('the personal dictionary persists and ignoring a word only affects its draft', async ({ page }) => {
@@ -557,9 +611,9 @@ test('the personal dictionary persists and ignoring a word only affects its draf
 
   const drafts = page.getByLabel('Abrir un borrador');
   const lyrics = page.getByLabel('Letra', { exact: true });
-  const language = page.getByLabel('Idioma del corrector');
+  const language = page.locator('#page-language');
   const underlined = page.locator('.lyric-misspelling');
-  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const dictionary = page.getByRole('region', { name: 'Dicionario' });
   const openWord = async (word: string) => {
     await lyrics.evaluate((field: HTMLTextAreaElement, selected) => {
       const position = field.value.indexOf(selected) + 2;
@@ -572,10 +626,10 @@ test('the personal dictionary persists and ignoring a word only affects its draf
   await drafts.selectOption('first');
   await expect(underlined).toHaveText(['Xanamaruxiña', 'Luarfento']);
   await openWord('Xanamaruxiña');
-  await dictionary.getByRole('button', { name: 'Ignorar en esta letra' }).click();
+  await dictionary.getByRole('button', { name: 'Ignorar nesta letra' }).click();
   await expect(underlined).toHaveText(['Luarfento']);
   await openWord('Luarfento');
-  await dictionary.getByRole('button', { name: 'Guardar en mi diccionario' }).click();
+  await dictionary.getByRole('button', { name: 'Gardar no meu dicionario' }).click();
   await expect(underlined).toHaveCount(0);
   await expect(lyrics).toHaveValue(text);
 
@@ -585,10 +639,10 @@ test('the personal dictionary persists and ignoring a word only affects its draf
   await drafts.selectOption('first');
   await expect(underlined).toHaveCount(0);
   await openWord('Xanamaruxiña');
-  await dictionary.getByRole('button', { name: 'Volver a revisar' }).click();
+  await dictionary.getByRole('button', { name: 'Revisar de novo' }).click();
   await expect(underlined).toHaveText(['Xanamaruxiña']);
   await openWord('Luarfento');
-  await dictionary.getByRole('button', { name: 'Quitar de mi diccionario' }).click();
+  await dictionary.getByRole('button', { name: 'Quitar do meu dicionario' }).click();
   await expect(underlined).toHaveText(['Xanamaruxiña', 'Luarfento']);
   await expect(lyrics).toHaveValue(text);
 });
@@ -596,8 +650,8 @@ test('the personal dictionary persists and ignoring a word only affects its draf
 test('double-clicking lyric words selects them and shows synonyms in Galician and Spanish', async ({ page }) => {
   await page.goto('/studio/crear-letras.html');
   const lyrics = page.getByLabel('Letra', { exact: true });
-  const language = page.getByLabel('Idioma del corrector');
-  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const language = page.locator('#page-language');
+  const dictionary = page.getByRole('region', { name: /^(Diccionario|Dicionario)$/ });
   const query = dictionary.getByLabel('Sinónimos');
   const synonyms = dictionary.locator('#synonym-list');
 
@@ -638,8 +692,8 @@ test('double-clicking lyric words selects them and shows synonyms in Galician an
 test('synonym lookup tries infinitives for conjugated lyrics in both languages', async ({ page }) => {
   await page.goto('/studio/crear-letras.html');
   const lyrics = page.getByLabel('Letra', { exact: true });
-  const language = page.getByLabel('Idioma del corrector');
-  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const language = page.locator('#page-language');
+  const dictionary = page.getByRole('region', { name: /^(Diccionario|Dicionario)$/ });
   const query = dictionary.getByLabel('Sinónimos');
   const status = dictionary.locator('#synonym-status');
 
@@ -671,14 +725,14 @@ test('a failed synonym download leaves orthographic alternatives and the academy
     body: '<!doctype html><title>Accede a Studio</title>',
   }));
   await page.goto('/studio/crear-letras.html');
-  await page.getByLabel('Idioma del corrector').selectOption('gl');
+  await page.locator('#page-language').selectOption('gl');
   const lyrics = page.getByLabel('Letra', { exact: true });
   await lyrics.fill('Beiramarr');
   const word = await page.locator('.lyric-misspelling').boundingBox();
   await page.mouse.dblclick(word!.x + word!.width / 2, word!.y + word!.height / 2);
-  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const dictionary = page.getByRole('region', { name: 'Dicionario' });
   await expect(dictionary.getByText('Beiramar', { exact: true })).toBeVisible();
-  await expect(dictionary.getByText('No se pudo cargar el repertorio de sinónimos.')).toBeVisible();
+  await expect(dictionary.getByText('Non se puido cargar o repertorio de sinónimos.')).toBeVisible();
   await expect(dictionary.getByRole('link', { name: /Real Academia Galega/ })).toBeVisible();
   await expect(lyrics).toHaveValue('Beiramarr');
 });

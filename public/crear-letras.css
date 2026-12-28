@@ -49,6 +49,12 @@ h1 {
   letter-spacing: -.035em;
 }
 h2 { font-size: 1.125rem; letter-spacing: -.015em; margin: 0 0 8px; }
+#page-language {
+  justify-self: end;
+  max-width: 100%;
+  font-size: .8125rem;
+  padding: 5px 6px;
+}
 
 .workspace {
   display: grid;
@@ -71,8 +77,7 @@ section { gap: 14px; }
 #editor-controls { display: grid; gap: 14px; }
 .title-field { display: grid; gap: 6px; }
 .editor-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
-.lyric-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.lyric-heading select { font-size: .75rem; padding: 3px 4px; }
+.lyric-heading { display: flex; align-items: center; }
 #spelling-error { margin: 0; font-size: .8125rem; }
 label { font-weight: 600; }
 
