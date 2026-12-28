@@ -635,6 +635,36 @@ test('double-clicking lyric words selects them and shows synonyms in Galician an
   await expect(lyrics).toHaveValue('casa');
 });
 
+test('synonym lookup tries infinitives for conjugated lyrics in both languages', async ({ page }) => {
+  await page.goto('/studio/crear-letras.html');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const language = page.getByLabel('Idioma del corrector');
+  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const query = dictionary.getByLabel('Sinónimos');
+  const status = dictionary.locator('#synonym-status');
+
+  await language.selectOption('gl');
+  await lyrics.fill('encaixaba');
+  await lyrics.dblclick({ position: { x: 27, y: 22 } });
+  await expect(query).toHaveValue('encaixaba');
+  await expect(status).toHaveText('Galnet · encaixar');
+  await expect(dictionary.getByRole('listitem').filter({ hasText: /^concordar$/ })).toBeVisible();
+  await expect(dictionary.getByRole('link', { name: /Real Academia Galega/ })).toHaveAttribute(
+    'href', 'https://academia.gal/dicionario/-/termo/sinonimos/encaixar',
+  );
+  await expect(lyrics).toHaveValue('encaixaba');
+
+  await language.selectOption('es');
+  await lyrics.fill('cantábamos');
+  await lyrics.dblclick({ position: { x: 27, y: 22 } });
+  await expect(status).toHaveText('OpenThesaurus · cantar');
+  await expect(dictionary.getByRole('listitem').filter({ hasText: /^recitar$/ })).toBeVisible();
+  await query.fill('zzzzaba');
+  await query.press('Enter');
+  await expect(status).toHaveText('No hay coincidencias en OpenThesaurus. Si es un verbo, prueba en infinitivo.');
+  await expect(lyrics).toHaveValue('cantábamos');
+});
+
 test('a failed synonym download leaves orthographic alternatives and the academy link available', async ({ page }) => {
   await page.route('**/crear-letras-corrector-gl-sinonimos-v2.txt', route => route.fulfill({
     contentType: 'text/html',

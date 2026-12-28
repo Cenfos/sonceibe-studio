@@ -3,6 +3,19 @@ import { loadModule } from 'hunspell-asm';
 let checker;
 let thesaurus;
 
+const regularVerbEndings = {
+  es: [
+    [/(?:aba[sn]?|ábamos|abais|ando|aste(?:is)?|aron|áis|ó)$/, ['ar']],
+    [/(?:ía[sn]?|íamos|íais|iendo|iste(?:is)?|ieron|ió)$/, ['er', 'ir']],
+  ],
+  gl: [
+    [/(?:aba[sn]?|abamos|abades|ando|aches|astes|aron|ou)$/, ['ar']],
+    [/(?:ía[sn]?|iamos|iades)$/, ['er', 'ir']],
+    [/(?:endo|eches|estes|eron|eu)$/, ['er']],
+    [/(?:indo|iches|istes|iron|iu)$/, ['ir']],
+  ],
+};
+
 async function loadChecker(language) {
   const [factory, aff, dic] = await Promise.all([
     loadModule(),
@@ -49,7 +62,7 @@ async function loadThesaurus(language) {
 function findSynonyms(entries, word, language) {
   const key = wordKey(word, language);
   const candidates = new Set([key]);
-  // The thesauri index entries by lemma, so try regular plural and participle forms too.
+  // Keep the written word first, then try lemmas for common inflections.
   if (key.endsWith('ces')) candidates.add(key.slice(0, -3) + 'z');
   if (key.endsWith('es')) {
     const singular = key.slice(0, -2);
@@ -66,6 +79,14 @@ function findSynonyms(entries, word, language) {
     if (participle) {
       const [, root, ending] = participle;
       for (const suffix of ending === 'ad' ? ['ar'] : ['er', 'ir']) candidates.add(root + suffix);
+    }
+  }
+  if (/^[\p{L}\p{M}]+$/u.test(key)) {
+    for (const [ending, infinitives] of regularVerbEndings[language]) {
+      const match = ending.exec(key);
+      if (!match || match.index === 0) continue;
+      const stem = key.slice(0, match.index);
+      for (const infinitive of infinitives) candidates.add(stem + infinitive);
     }
   }
   for (const candidate of candidates) {

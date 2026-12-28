@@ -475,7 +475,7 @@ function receiveSpelling({ data }) {
     const source = lookupLanguage === 'gl' ? 'Galnet' : 'OpenThesaurus';
     synonymStatus.textContent = data.error ? 'No se pudo cargar el repertorio de sinónimos.'
       : synonyms.length ? (data.lemma ? `${source} · ${data.lemma}` : source)
-        : `No hay coincidencias en ${source}.`;
+        : `No hay coincidencias en ${source}. Si es un verbo, prueba en infinitivo.`;
     if (data.lemma && synonymRequest.word === synonymWord.value.trim()) updateSynonymAcademyLink(data.lemma);
     displayWords(synonymList, synonyms);
     return;
@@ -513,7 +513,7 @@ function receiveSpelling({ data }) {
 function sendSpellingRequest(request) {
   try {
     if (!spellingWorker) {
-      spellingWorker = new Worker('crear-letras-corrector.js?v=2');
+      spellingWorker = new Worker('crear-letras-corrector.js?v=3');
       spellingWorker.addEventListener('message', receiveSpelling);
       spellingWorker.addEventListener('error', event => {
         event.preventDefault();
