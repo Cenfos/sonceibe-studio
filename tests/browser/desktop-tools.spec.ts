@@ -498,7 +498,7 @@ test('Galician and Spanish spellcheck offer alternatives without changing the ly
   const language = page.getByLabel('Idioma del corrector');
   const lyrics = page.getByLabel('Letra', { exact: true });
   const underlined = page.locator('.lyric-misspelling');
-  const suggestions = page.getByRole('region', { name: 'Sugerencias ortográficas' });
+  const suggestions = page.getByRole('region', { name: 'Diccionario' });
 
   await language.selectOption('gl');
   const galician = '[Estrofa 1]\nMañá irei á beiramar.\nBeiramarr.';
@@ -539,6 +539,83 @@ test('Galician and Spanish spellcheck offer alternatives without changing the ly
   await language.selectOption('');
   await expect(underlined).toHaveCount(0);
   await expect(lyrics).toHaveValue(spanish);
+});
+
+test('the personal dictionary persists and ignoring a word only affects its draft', async ({ page }) => {
+  const text = 'Xanamaruxiña Luarfento';
+  await page.addInitScript((lyrics) => {
+    const account = 'word-choice-test';
+    if (sessionStorage.getItem('sonceibe-lyrics-account') === account) return;
+    sessionStorage.setItem('sonceibe-lyrics-account', account);
+    for (const id of ['first', 'second']) {
+      localStorage.setItem(`sonceibe-lyrics-draft-v1:${account}:${id}`, JSON.stringify({
+        id, name: id, text: lyrics, format: 'txt',
+      }));
+    }
+  }, text);
+  await page.goto('/studio/crear-letras.html');
+
+  const drafts = page.getByLabel('Abrir un borrador');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const language = page.getByLabel('Idioma del corrector');
+  const underlined = page.locator('.lyric-misspelling');
+  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const openWord = async (word: string) => {
+    await lyrics.evaluate((field: HTMLTextAreaElement, selected) => {
+      const position = field.value.indexOf(selected) + 2;
+      field.setSelectionRange(position, position);
+    }, word);
+    await lyrics.press('Alt+ArrowDown');
+  };
+
+  await language.selectOption('gl');
+  await drafts.selectOption('first');
+  await expect(underlined).toHaveText(['Xanamaruxiña', 'Luarfento']);
+  await openWord('Xanamaruxiña');
+  await dictionary.getByRole('button', { name: 'Ignorar en esta letra' }).click();
+  await expect(underlined).toHaveText(['Luarfento']);
+  await openWord('Luarfento');
+  await dictionary.getByRole('button', { name: 'Guardar en mi diccionario' }).click();
+  await expect(underlined).toHaveCount(0);
+  await expect(lyrics).toHaveValue(text);
+
+  await page.reload();
+  await drafts.selectOption('second');
+  await expect(underlined).toHaveText(['Xanamaruxiña']);
+  await drafts.selectOption('first');
+  await expect(underlined).toHaveCount(0);
+  await openWord('Xanamaruxiña');
+  await dictionary.getByRole('button', { name: 'Volver a revisar' }).click();
+  await expect(underlined).toHaveText(['Xanamaruxiña']);
+  await openWord('Luarfento');
+  await dictionary.getByRole('button', { name: 'Quitar de mi diccionario' }).click();
+  await expect(underlined).toHaveText(['Xanamaruxiña', 'Luarfento']);
+  await expect(lyrics).toHaveValue(text);
+});
+
+test('clicking ordinary lyric words shows synonyms in Galician and Spanish', async ({ page }) => {
+  await page.goto('/studio/crear-letras.html');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  const language = page.getByLabel('Idioma del corrector');
+  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  const query = dictionary.getByLabel('Sinónimos');
+  const synonyms = dictionary.locator('#synonym-list');
+
+  await language.selectOption('gl');
+  await lyrics.fill('camiño');
+  await lyrics.click({ position: { x: 27, y: 22 } });
+  await expect(query).toHaveValue('camiño');
+  await expect(synonyms.getByText('ruta', { exact: true })).toBeVisible();
+  await query.fill('fogar');
+  await dictionary.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(synonyms.getByText('morada', { exact: true })).toBeVisible();
+  await expect(lyrics).toHaveValue('camiño');
+
+  await language.selectOption('es');
+  await lyrics.fill('casa');
+  await lyrics.click({ position: { x: 27, y: 22 } });
+  await expect(synonyms.getByText('vivienda', { exact: true })).toBeVisible();
+  await expect(lyrics).toHaveValue('casa');
 });
 
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {

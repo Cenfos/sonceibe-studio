@@ -12,7 +12,7 @@ createServer(async (request, response) => {
   if (request.url === '/bundle.js' || request.url === '/styles.css') {
     response.setHeader('Content-Type', request.url.endsWith('.js') ? 'text/javascript' : 'text/css');
     response.end(await readFile(`tests/.generated${request.url}`));
-  } else if (/^\/studio\/crear-letras(?:\.(?:html|css|js|webp)|-corrector(?:\.js|-(?:es|gl)-(?:aff|dic)\.txt))$/.test(request.url || '')) {
+  } else if (/^\/studio\/crear-letras(?:\.(?:html|css|js|webp)|-corrector(?:\.js|-(?:es|gl)-(?:aff|dic|sinonimos)\.txt))$/.test(request.url || '')) {
     const file = request.url.slice('/studio/'.length);
     const type = {
       html: 'text/html; charset=utf-8',

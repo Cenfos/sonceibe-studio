@@ -102,14 +102,31 @@
   </main>
   <div id="spelling-suggestions" class="spelling-suggestions" role="region" aria-labelledby="spelling-suggestions-heading" hidden>
     <div class="spelling-suggestions-heading">
-      <strong id="spelling-suggestions-heading">Sugerencias ortográficas</strong>
+      <strong id="spelling-suggestions-heading">Diccionario</strong>
       <button id="close-spelling-suggestions" type="button" aria-label="Cerrar sugerencias">×</button>
     </div>
-    <div aria-live="polite" aria-atomic="true">
-      <p id="spelling-suggestion-word"></p>
+    <p id="spelling-suggestion-word"></p>
+    <div id="spelling-alternatives" aria-live="polite" hidden>
+      <strong>Alternativas ortográficas</strong>
       <p id="spelling-suggestion-status"></p>
       <ul id="spelling-suggestion-list" hidden></ul>
     </div>
+    <div id="spelling-word-actions" class="spelling-word-actions" hidden>
+      <button id="spelling-ignore" type="button">Ignorar en esta letra</button>
+      <button id="spelling-remember" type="button">Guardar en mi diccionario</button>
+    </div>
+    <p id="spelling-word-status" aria-live="polite" hidden></p>
+    <form id="synonym-search" class="synonym-search">
+      <label for="synonym-word">Sinónimos</label>
+      <div>
+        <input id="synonym-word" type="text" autocomplete="off" spellcheck="false">
+        <button type="submit">Buscar</button>
+      </div>
+      <div aria-live="polite">
+        <p id="synonym-status"></p>
+        <ul id="synonym-list" hidden></ul>
+      </div>
+    </form>
   </div>
   <dialog id="chorus-dialog" aria-labelledby="chorus-heading">
     <form id="chorus-form" method="dialog">

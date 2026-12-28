@@ -146,7 +146,13 @@ textarea, .lyric-highlight {
 .spelling-suggestions-heading button { padding: 2px 8px; }
 .spelling-suggestions p { margin: 4px 0; color: var(--muted); }
 .spelling-suggestions ul { margin: 4px 0; padding-inline-start: 20px; }
-#spelling-suggestion-word { color: #ffafb9; }
+#spelling-suggestion-word { color: inherit; font-weight: 650; }
+#spelling-suggestion-word[data-misspelled] { color: #ffafb9; }
+.spelling-word-actions { display: grid; gap: 4px; margin-block: 8px; }
+.spelling-word-actions button, .synonym-search :is(input, button) { padding: 4px 7px; }
+.synonym-search { display: grid; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border); }
+.synonym-search > div:first-of-type { display: flex; gap: 4px; }
+.synonym-search input { flex: 1; }
 .has-lyric-highlights { color: transparent; caret-color: #e6ebf0; }
 .has-lyric-highlights::selection { color: transparent; background: #31596e; }
 

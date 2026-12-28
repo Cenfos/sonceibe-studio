@@ -25,12 +25,25 @@ const spellingPanel = document.getElementById('spelling-suggestions');
 const spellingPanelWord = document.getElementById('spelling-suggestion-word');
 const spellingPanelStatus = document.getElementById('spelling-suggestion-status');
 const spellingPanelList = document.getElementById('spelling-suggestion-list');
+const spellingAlternatives = document.getElementById('spelling-alternatives');
+const spellingWordActions = document.getElementById('spelling-word-actions');
+const spellingIgnore = document.getElementById('spelling-ignore');
+const spellingRemember = document.getElementById('spelling-remember');
+const spellingWordStatus = document.getElementById('spelling-word-status');
+const synonymForm = document.getElementById('synonym-search');
+const synonymWord = document.getElementById('synonym-word');
+const synonymStatus = document.getElementById('synonym-status');
+const synonymList = document.getElementById('synonym-list');
 const spellingKey = 'sonceibe-lyrics-spelling-v1';
 let spellingWorker;
 let spellingTimer;
 let spellingRequest;
 let suggestionRequest;
+let synonymRequestId;
 let spellingId = 0;
+let lookupLanguage = 'es';
+let personalWords = new Set();
+let ignoredWords = new Set();
 const layoutControl = document.getElementById('layout-control');
 const columnCount = document.getElementById('column-count');
 const wideEditor = window.matchMedia('(min-width: 62rem)');
@@ -81,6 +94,8 @@ if (!isDesktop) {
 const draftsPrefix = `sonceibe-lyrics-draft-v1:${storageScope}:`;
 const selectedKey = `sonceibe-lyrics-selected-v1:${storageScope}`;
 const recoveryPrefix = `sonceibe-lyrics-recovery-v1:${storageScope}:`;
+const personalWordsPrefix = `sonceibe-lyrics-dictionary-v1:${storageScope ?? 'device'}:`;
+const ignoredWordsPrefix = `sonceibe-lyrics-ignored-v1:${storageScope ?? 'device'}:`;
 
 function newDraft(name = '', text = '', format = 'txt') {
   return { id: crypto.randomUUID(), name, text, format };
@@ -299,31 +314,132 @@ function positionSpellingSuggestions() {
 function closeSpellingSuggestions(restoreFocus = false) {
   const field = suggestionRequest?.field;
   suggestionRequest = undefined;
+  synonymRequestId = undefined;
   spellingPanel.hidden = true;
   if (restoreFocus) field?.focus({ preventScroll: true });
 }
 
+function wordAtCaret(field) {
+  const offset = field.selectionStart;
+  if (offset !== field.selectionEnd) return;
+  for (const match of field.value.matchAll(/\[[^\]\r\n]*\]|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu)) {
+    if (match.index > offset) return;
+    if (!match[0].startsWith('[') && offset <= match.index + match[0].length) return match;
+  }
+}
+
+function localWordKey(word) {
+  return word.trim().normalize('NFC').toLocaleLowerCase(lookupLanguage);
+}
+
+function spellingWordStorageKey(personal) {
+  return personal ? personalWordsPrefix + lookupLanguage : `${ignoredWordsPrefix}${current.id}:${lookupLanguage}`;
+}
+
+function readWordChoices(key) {
+  try {
+    const saved = JSON.parse(localStorage.getItem(key));
+    if (Array.isArray(saved)) return new Set(saved.filter(word => typeof word === 'string').map(localWordKey));
+  } catch { /* The dictionary can still be used with its default words. */ }
+  return new Set();
+}
+
+function loadWordChoices() {
+  personalWords = readWordChoices(spellingWordStorageKey(true));
+  ignoredWords = readWordChoices(spellingWordStorageKey(false));
+  spellingRequest = undefined;
+}
+
+function renderSpellingWordActions() {
+  if (!suggestionRequest) return;
+  const word = localWordKey(suggestionRequest.word);
+  const personal = personalWords.has(word);
+  const ignored = ignoredWords.has(word);
+  const misspelled = suggestionRequest.misspelled && !personal && !ignored;
+  spellingPanelWord.toggleAttribute('data-misspelled', misspelled);
+  spellingAlternatives.hidden = !misspelled;
+  spellingWordActions.hidden = !misspelled && !personal && !ignored;
+  spellingIgnore.hidden = personal;
+  spellingIgnore.textContent = ignored ? 'Volver a revisar' : 'Ignorar en esta letra';
+  spellingRemember.textContent = personal ? 'Quitar de mi diccionario' : 'Guardar en mi diccionario';
+}
+
+function updateWordChoice(personal) {
+  if (!suggestionRequest) return;
+  const word = localWordKey(suggestionRequest.word);
+  const key = spellingWordStorageKey(personal);
+  const choices = readWordChoices(key);
+  const added = !choices.delete(word);
+  if (added) choices.add(word);
+  spellingWordStatus.hidden = false;
+  try {
+    localStorage.setItem(key, JSON.stringify([...choices]));
+  } catch {
+    spellingWordStatus.textContent = 'No se pudo guardar la elección en este dispositivo.';
+    positionSpellingSuggestions();
+    return;
+  }
+  if (personal) personalWords = choices;
+  else ignoredWords = choices;
+  if (added) {
+    lyricViews.forEach(view => {
+      if (view.spelling?.text !== view.field.value) return;
+      const { text, ranges } = view.spelling;
+      view.spelling = { text, ranges: ranges.filter(([start, length]) => localWordKey(text.slice(start, start + length)) !== word) };
+      updateLyricHighlight(view);
+    });
+  }
+  spellingWordStatus.textContent = added
+    ? (personal ? 'Palabra guardada en mi diccionario.' : 'Palabra ignorada en esta letra.')
+    : 'Palabra pendiente de revisión.';
+  renderSpellingWordActions();
+  positionSpellingSuggestions();
+  spellingRequest = undefined;
+  scheduleSpelling();
+}
+
 function openSpellingSuggestions(view, x, y) {
   const { field, spelling } = view;
-  const offset = field.selectionStart;
-  const range = spelling?.text === field.value && offset === field.selectionEnd
-    ? spelling.ranges.find(([start, length]) => offset >= start && offset <= start + length)
-    : undefined;
-  if (!range || !spellingWorker) {
+  const match = wordAtCaret(field);
+  if (!match) {
     closeSpellingSuggestions();
     return false;
   }
-  const [start, length] = range;
-  const word = field.value.slice(start, start + length);
-  suggestionRequest = { id: ++spellingId, field, text: field.value, x, y };
+  const [word] = match;
+  const misspelled = spelling?.text === field.value && spelling.ranges.some(([start]) => start === match.index);
+  suggestionRequest = { id: ++spellingId, field, text: field.value, word, start: match.index, misspelled, x, y };
   spellingPanelWord.textContent = word;
+  spellingWordStatus.hidden = true;
   spellingPanelStatus.textContent = 'Buscando alternativas…';
   spellingPanelList.replaceChildren();
   spellingPanelList.hidden = true;
+  synonymWord.value = word;
+  renderSpellingWordActions();
   spellingPanel.hidden = false;
-  positionSpellingSuggestions();
-  spellingWorker.postMessage({ id: suggestionRequest.id, language: spellingLanguage.value, word });
+  lookUpSynonyms();
+  if (misspelled && suggestionRequest) sendSpellingRequest({ id: suggestionRequest.id, language: lookupLanguage, word });
   return true;
+}
+
+function lookUpSynonyms() {
+  if (!suggestionRequest) return;
+  const synonym = synonymWord.value.trim();
+  synonymRequestId = ++spellingId;
+  synonymList.replaceChildren();
+  synonymList.hidden = true;
+  synonymStatus.textContent = synonym ? 'Buscando sinónimos…' : 'Escribe una palabra para buscar.';
+  positionSpellingSuggestions();
+  if (synonym) sendSpellingRequest({ id: synonymRequestId, language: lookupLanguage, synonym });
+}
+
+function displayWords(list, words) {
+  list.replaceChildren(...words.map(word => {
+    const option = document.createElement('li');
+    option.textContent = word;
+    return option;
+  }));
+  list.hidden = words.length === 0;
+  positionSpellingSuggestions();
 }
 
 function renderSpellingSuggestions({ error, suggestions = [] }) {
@@ -333,16 +449,17 @@ function renderSpellingSuggestions({ error, suggestions = [] }) {
   }
   spellingPanelStatus.textContent = error ? 'No se pudieron consultar las alternativas.'
     : suggestions.length ? '' : 'El diccionario no ofrece alternativas para esta palabra.';
-  spellingPanelList.replaceChildren(...suggestions.map(word => {
-    const option = document.createElement('li');
-    option.textContent = word;
-    return option;
-  }));
-  spellingPanelList.hidden = suggestions.length === 0;
-  positionSpellingSuggestions();
+  displayWords(spellingPanelList, suggestions);
 }
 
 function receiveSpelling({ data }) {
+  if (data.id === synonymRequestId && suggestionRequest) {
+    const synonyms = data.synonyms ?? [];
+    synonymStatus.textContent = data.error ? 'No se pudieron consultar los sinónimos.'
+      : synonyms.length ? '' : 'El diccionario no ofrece sinónimos para esta palabra.';
+    displayWords(synonymList, synonyms);
+    return;
+  }
   if (data.id === suggestionRequest?.id) {
     renderSpellingSuggestions(data);
     return;
@@ -358,38 +475,52 @@ function receiveSpelling({ data }) {
     if (view.field.value === request.texts[index]) {
       view.spelling = { text: request.texts[index], ranges: data.ranges[index] };
       updateLyricHighlight(view);
+      if (suggestionRequest?.field === view.field && suggestionRequest.text === view.field.value) {
+        const request = suggestionRequest;
+        const misspelled = view.spelling.ranges.some(([start]) => start === request.start);
+        if (misspelled && !request.misspelled) {
+          spellingPanelStatus.textContent = 'Buscando alternativas…';
+          sendSpellingRequest({ id: request.id, language: lookupLanguage, word: request.word });
+        }
+        request.misspelled = misspelled;
+        renderSpellingWordActions();
+        positionSpellingSuggestions();
+      }
     }
   });
+}
+
+function sendSpellingRequest(request) {
+  try {
+    if (!spellingWorker) {
+      spellingWorker = new Worker('crear-letras-corrector.js');
+      spellingWorker.addEventListener('message', receiveSpelling);
+      spellingWorker.addEventListener('error', event => {
+        event.preventDefault();
+        showSpellingError();
+      });
+    }
+    spellingWorker.postMessage(request);
+  } catch { showSpellingError(); }
 }
 
 function scheduleSpelling() {
   const language = spellingLanguage.value;
   const texts = lyricFields.map(field => field.value);
   if (spellingRequest?.language === language && texts.every((text, index) => text === spellingRequest.texts[index])) return;
-  const request = { id: ++spellingId, language, texts };
+  const request = { id: ++spellingId, language, texts, accepted: [...personalWords, ...ignoredWords] };
   spellingRequest = request;
   clearTimeout(spellingTimer);
   if (!language || !texts.some(text => text.trim())) return;
-  spellingTimer = setTimeout(() => {
-    try {
-      if (!spellingWorker) {
-        spellingWorker = new Worker('crear-letras-corrector.js');
-        spellingWorker.addEventListener('message', receiveSpelling);
-        spellingWorker.addEventListener('error', event => {
-          event.preventDefault();
-          showSpellingError();
-        });
-      }
-      spellingWorker.postMessage(request);
-    } catch { showSpellingError(); }
-  }, 200);
+  spellingTimer = setTimeout(() => sendSpellingRequest(request), 200);
 }
 
 function useSpellingLanguage() {
   closeSpellingSuggestions();
   spellingWorker?.terminate();
   spellingWorker = undefined;
-  spellingRequest = undefined;
+  lookupLanguage = spellingLanguage.value || lookupLanguage;
+  loadWordChoices();
   spellingError.hidden = true;
   lyricViews.forEach(view => {
     view.field.lang = spellingLanguage.value || 'es';
@@ -528,11 +659,14 @@ function renderLyrics(caret) {
 
 function selectDraft(draft) {
   if (chorusDialog.open) chorusDialog.close();
+  closeSpellingSuggestions();
   if (current?.id !== draft.id) {
     undoLyrics.length = redoLyrics.length = 0;
     lastLyricEdit = null;
+    for (const view of lyricViews) view.spelling = null;
   }
   current = { ...draft };
+  loadWordChoices();
   title.value = draft.name;
   activeLyricField = lyricFields[0];
   renderLyrics();
@@ -750,6 +884,9 @@ document.getElementById('delete-form').addEventListener('submit', event => {
     return;
   }
   if (index >= 0) drafts.splice(index, 1);
+  try {
+    for (const language of ['es', 'gl']) localStorage.removeItem(`${ignoredWordsPrefix}${id}:${language}`);
+  } catch { /* The draft has already been deleted. */ }
   deleteDialog.close();
   selectDraft(drafts[index] ?? drafts[index - 1] ?? drafts[0] ?? newDraft());
   statusMessage.textContent = 'Borrador eliminado';
@@ -955,6 +1092,12 @@ lyricViews.forEach(view => {
   });
 });
 document.getElementById('close-spelling-suggestions').addEventListener('click', () => closeSpellingSuggestions(true));
+spellingIgnore.addEventListener('click', () => updateWordChoice(false));
+spellingRemember.addEventListener('click', () => updateWordChoice(true));
+synonymForm.addEventListener('submit', event => {
+  event.preventDefault();
+  lookUpSynonyms();
+});
 document.addEventListener('pointerdown', event => {
   if (suggestionRequest && !spellingPanel.contains(event.target) && !lyricFields.includes(event.target)) {
     closeSpellingSuggestions();

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [codex/windows-desktop]
-    paths: ['src-tauri/**', 'scripts/desktop.mjs', 'scripts/*lyrics-spelling*', 'public/crear-letras.*', 'package.json', 'package-lock.json', '.github/workflows/windows.yml']
+    paths: ['src-tauri/**', 'scripts/desktop.mjs', 'scripts/*lyrics-spelling*', 'assets/lyrics-thesaurus/**', 'public/crear-letras.*', 'package.json', 'package-lock.json', '.github/workflows/windows.yml']
 permissions:
   contents: read
 jobs:
