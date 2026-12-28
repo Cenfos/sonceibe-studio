@@ -7,7 +7,7 @@ import { AccountMenu } from '@/components/account-menu';
 import { studioPath, SONCEIBE_HOME } from '@/lib/studio-paths';
 import { parseLrcLyrics, parseTxtLyrics } from '@/lib/lyrics-utils';
 
-import { Download, ExternalLink, Plus, MoreVertical, Trash2, HardDrive, FolderOpen, Copy, Monitor, Film, FileText, RefreshCw } from 'lucide-react';
+import { ArrowRight, Download, ExternalLink, Plus, MoreVertical, Trash2, HardDrive, FolderOpen, Copy, Monitor, Film, RefreshCw } from 'lucide-react';
 import Image from 'next/image';
 import { SONCEIBE_LOGO_DATA_URL } from '@/lib/sonceibe-logo-data';
 import { useStore } from '@/lib/store';
@@ -188,20 +188,31 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
         </div>
       </header>
       <main className="mx-auto max-w-6xl space-y-9 px-4 py-7 sm:px-8 sm:py-10">
-        <section aria-labelledby="home-intro" className="relative overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7">
-          <h2 id="home-intro" className="text-2xl font-semibold tracking-tight sm:text-3xl">De tu canción al vídeo final</h2>
-          <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-            Empieza con una canción, tus fotos o un vídeo del móvil. Añade y sincroniza letras, ajusta el encuadre y mezcla el sonido. Exporta el vídeo completo o un Reel en MP4, en vertical u horizontal.
-          </p>
-          <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-            {retryLyrics && <Button size="lg" variant="outline" onClick={() => void openPreparedLyrics()}>Reintentar abrir la letra</Button>}
-            <Button size="lg" onClick={handleCreateProject} className="gap-2"><Plus className="h-5 w-5" />Nuevo Proyecto</Button>
-            <Button size="lg" variant="outline" className="gap-2" disabled={!pickerReady} onClick={openFromDevice}><FolderOpen className="h-5 w-5" />Abrir proyecto .scs</Button>
-            <Button size="lg" variant="outline" className="gap-2" asChild><a href={studioPath('/crear-letras.html')} onClick={() => {
-              try { sessionStorage.setItem('sonceibe-lyrics-account', userId); } catch { /* Saving to a file is still available. */ }
-            }}><FileText className="h-5 w-5" />Crear letras</a></Button>
-            <input ref={importInputRef} type="file" aria-label="Archivo de proyecto .scs" accept=".scs,application/json" className="hidden" onChange={handleProjectImport} />
+        <section aria-labelledby="home-intro" className="relative grid gap-5 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_13rem] lg:items-center lg:gap-8">
+          <div className="min-w-0">
+            <h2 id="home-intro" className="text-2xl font-semibold tracking-tight sm:text-3xl">De tu canción al vídeo final</h2>
+            <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
+              Empieza con una canción, tus fotos o un vídeo del móvil. Añade y sincroniza letras, ajusta el encuadre y mezcla el sonido. Exporta el vídeo completo o un Reel en MP4, en vertical u horizontal.
+            </p>
+            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              {retryLyrics && <Button size="lg" variant="outline" onClick={() => void openPreparedLyrics()}>Reintentar abrir la letra</Button>}
+              <Button size="lg" onClick={handleCreateProject} className="gap-2"><Plus className="h-5 w-5" />Nuevo Proyecto</Button>
+              <Button size="lg" variant="outline" className="gap-2" disabled={!pickerReady} onClick={openFromDevice}><FolderOpen className="h-5 w-5" />Abrir proyecto .scs</Button>
+              <input ref={importInputRef} type="file" aria-label="Archivo de proyecto .scs" accept=".scs,application/json" className="hidden" onChange={handleProjectImport} />
+            </div>
           </div>
+          <Button
+            asChild
+            variant="outline"
+            className="h-auto min-h-[4rem] w-full gap-3 rounded-xl border-2 border-[#b87a4b] bg-gradient-to-br from-[#112d48] to-[#201c27] px-4 py-2.5 text-base font-semibold text-[#ffe2be] hover:border-[#edb77b] hover:from-[#193e5d] hover:to-[#292130] hover:text-[#fff2de] focus-visible:ring-[#edb77b] sm:w-fit lg:min-h-[9.5rem] lg:w-full lg:flex-col lg:gap-2 lg:py-4 lg:text-lg"
+          >
+            <a href={studioPath('/crear-letras.html')} onClick={() => {
+              try { sessionStorage.setItem('sonceibe-lyrics-account', userId); } catch { /* Saving to a file is still available. */ }
+            }}>
+              <Image src={SONCEIBE_LOGO_DATA_URL} alt="" width={64} height={64} unoptimized className="h-10 w-10 shrink-0 object-contain lg:h-16 lg:w-16" />
+              <span className="inline-flex items-center gap-2">Crear letras <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+            </a>
+          </Button>
         </section>
         <section>
           <div className="flex items-start justify-between gap-3 mb-5">

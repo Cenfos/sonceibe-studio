@@ -72,7 +72,7 @@ const localizedLabels = [
   attribute,
   text: attribute ? element.getAttribute(attribute) : element.textContent.trim(),
 })));
-let pageLanguage = 'es';
+let pageLanguage = 'gl';
 try {
   const savedLanguage = localStorage.getItem(languageKey) ?? localStorage.getItem('sonceibe-lyrics-spelling-v1');
   if (savedLanguage === 'gl' || savedLanguage === 'es') pageLanguage = savedLanguage;

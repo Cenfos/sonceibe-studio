@@ -1,4 +1,4 @@
-import { expect, test, type Locator } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chooseReelFragment, downloadDesktopReel, openReelExport } from '../reel-ui';
@@ -8,6 +8,11 @@ async function lyricRowCapacity(column: Locator) {
     const style = getComputedStyle(field);
     return Math.floor((field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) / parseFloat(style.lineHeight));
   });
+}
+
+async function openLyricsInSpanish(page: Page) {
+  await page.goto('/studio/crear-letras.html');
+  await page.locator('#page-language').selectOption('es');
 }
 
 test('the Windows home offers an update action and opens an editor that saves lyrics locally', async ({ page }) => {
@@ -20,11 +25,23 @@ test('the Windows home offers an update action and opens an editor that saves ly
   const updated = page.waitForEvent('load');
   await page.getByRole('button', { name: 'Actualizar Studio', exact: true }).click();
   await updated;
-  await page.getByRole('link', { name: 'Crear letras', exact: true }).click();
+  const createLyrics = page.getByRole('link', { name: 'Crear letras', exact: true });
+  const newProject = page.getByRole('button', { name: 'Nuevo Proyecto', exact: true });
+  const [lyricsButton, projectButton] = await Promise.all([createLyrics.boundingBox(), newProject.boundingBox()]);
+  expect(lyricsButton!.x).toBeGreaterThan(projectButton!.x + projectButton!.width);
+  expect(lyricsButton!.height).toBeGreaterThan(projectButton!.height);
+  await expect(createLyrics).toHaveCSS('border-top-width', '2px');
+  await expect.poll(() => createLyrics.locator('img').evaluate((logo: HTMLImageElement) => logo.naturalWidth)).toBeGreaterThan(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(createLyrics).toBeInViewport({ ratio: 1 });
+  await createLyrics.click();
   await expect(page.getByRole('heading', { name: 'Crear letras', exact: true })).toBeVisible();
+  await expect(page.locator('#page-language')).toHaveValue('gl');
+  await expect(page.getByRole('heading', { name: 'Os teus borradores', exact: true })).toBeVisible();
   await page.getByLabel('Título', { exact: true }).fill('Cantiga de proba');
   await page.getByRole('button', { name: 'Estrofa', exact: true }).click();
   const lyrics = page.getByLabel('Letra', { exact: true });
+  await expect(lyrics).toHaveAttribute('lang', 'gl');
   await expect(lyrics).toHaveValue('[Estrofa 1]\n');
   await lyrics.press('Control+End');
   await lyrics.pressSequentially('O mar volve cantar');
@@ -32,8 +49,8 @@ test('the Windows home offers an update action and opens an editor that saves ly
   await expect(lyrics).toHaveValue('[Estrofa 1]\nO mar volve cantar');
   await page.context().setOffline(true);
   const downloadReady = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Guardar en el Dispositivo', exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Guardar', exact: true }).click();
+  await page.getByRole('button', { name: 'Gardar no dispositivo', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Gardar', exact: true }).click();
   const download = await downloadReady;
   expect(download.suggestedFilename()).toBe('Cantiga de proba.txt');
   expect(await readFile(await download.path(), 'utf8')).toBe('[Estrofa 1]\nO mar volve cantar');
@@ -50,7 +67,7 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
     sessionStorage.setItem('sonceibe-lyrics-account', 'column-test');
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
   });
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
 
   const first = page.getByLabel('Letra', { exact: true });
   const second = page.getByLabel('Columna 2', { exact: true });
@@ -152,7 +169,7 @@ test('editable lyric columns use the desktop width and keep one complete lyric o
 test('a draft chorus can be created, inserted at the cursor and edited for future repeats', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept());
   await page.addInitScript(() => sessionStorage.setItem('sonceibe-lyrics-account', 'chorus-test'));
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
 
   const first = page.getByLabel('Letra', { exact: true });
   const second = page.getByLabel('Columna 2', { exact: true });
@@ -217,7 +234,7 @@ test('pasting fills the columns in order and only the last column scrolls', asyn
     sessionStorage.setItem('sonceibe-lyrics-account', 'flow-test');
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
   });
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
   await page.getByLabel('Vista', { exact: true }).selectOption('4');
 
   const first = page.getByLabel('Letra', { exact: true });
@@ -278,7 +295,7 @@ test('deleting lyrics pulls lines forward from every following column', async ({
     sessionStorage.setItem('sonceibe-lyrics-account', 'deletion-flow-test');
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
   });
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
   const first = page.getByLabel('Letra', { exact: true });
   const second = page.getByLabel('Columna 2', { exact: true });
   const columns = [first, second, page.getByLabel('Columna 3'), page.getByLabel('Columna 4')];
@@ -336,7 +353,7 @@ test('deleting lyrics pulls lines forward from every following column', async ({
 
 test('leaving a changed song can cancel, save under a new name, or discard the edits', async ({ page }) => {
   await page.addInitScript(() => sessionStorage.setItem('sonceibe-lyrics-account', 'save-test'));
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
   const title = page.getByLabel('Título', { exact: true });
   const lyrics = page.getByLabel('Letra', { exact: true });
   const drafts = page.getByLabel('Abrir un borrador');
@@ -390,7 +407,7 @@ test('only the confirmed draft is deleted even when several have no title', asyn
       localStorage.setItem(`sonceibe-lyrics-draft-v1:${account}:${draft.id}`, JSON.stringify({ ...draft, format: 'txt' }));
     }
   });
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
 
   const drafts = page.getByLabel('Abrir un borrador');
   const lyrics = page.getByLabel('Letra', { exact: true });
@@ -424,6 +441,7 @@ test('new section labels copy to Suno and the saved song opens directly in Studi
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await page.goto('/?ui');
   await page.getByRole('link', { name: 'Crear letras', exact: true }).click();
+  await page.locator('#page-language').selectOption('es');
   await page.getByLabel('Título', { exact: true }).fill('Cantiga do mar');
   const lyrics = page.getByLabel('Letra', { exact: true });
   await page.getByRole('button', { name: 'Intro', exact: true }).click();
@@ -463,7 +481,7 @@ test('Suno receives plain lyrics from LRC while Studio preserves the timestamps'
     sessionStorage.setItem('sonceibe-lyrics-account', 'owner');
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: () => Promise.reject(new Error('Unavailable')) } });
   });
-  await page.goto('/studio/crear-letras.html');
+  await openLyricsInSpanish(page);
   await page.locator('#file').setInputFiles({
     name: 'A mariña.lrc',
     mimeType: 'text/plain',
@@ -552,7 +570,7 @@ test('the page language configures Galician and Spanish spellcheck without chang
   const underlined = page.locator('.lyric-misspelling');
   const suggestions = page.getByRole('region', { name: /^(Diccionario|Dicionario)$/ });
 
-  await expect(language).toHaveValue('es');
+  await expect(language).toHaveValue('gl');
   await expect(page.getByLabel('Idioma del corrector')).toHaveCount(0);
   await language.selectOption('gl');
   await expect(page.locator('html')).toHaveAttribute('lang', 'gl');
