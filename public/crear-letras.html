@@ -100,6 +100,17 @@
       </section>
     </div>
   </main>
+  <div id="spelling-suggestions" class="spelling-suggestions" role="region" aria-labelledby="spelling-suggestions-heading" hidden>
+    <div class="spelling-suggestions-heading">
+      <strong id="spelling-suggestions-heading">Sugerencias ortográficas</strong>
+      <button id="close-spelling-suggestions" type="button" aria-label="Cerrar sugerencias">×</button>
+    </div>
+    <div aria-live="polite" aria-atomic="true">
+      <p id="spelling-suggestion-word"></p>
+      <p id="spelling-suggestion-status"></p>
+      <ul id="spelling-suggestion-list" hidden></ul>
+    </div>
+  </div>
   <dialog id="chorus-dialog" aria-labelledby="chorus-heading">
     <form id="chorus-form" method="dialog">
       <h2 id="chorus-heading">Crear estribillo</h2>

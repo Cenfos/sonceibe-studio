@@ -21,10 +21,15 @@ const lyricViews = lyricFields.map(field => {
 });
 const spellingLanguage = document.getElementById('spelling-language');
 const spellingError = document.getElementById('spelling-error');
+const spellingPanel = document.getElementById('spelling-suggestions');
+const spellingPanelWord = document.getElementById('spelling-suggestion-word');
+const spellingPanelStatus = document.getElementById('spelling-suggestion-status');
+const spellingPanelList = document.getElementById('spelling-suggestion-list');
 const spellingKey = 'sonceibe-lyrics-spelling-v1';
 let spellingWorker;
 let spellingTimer;
 let spellingRequest;
+let suggestionRequest;
 let spellingId = 0;
 const layoutControl = document.getElementById('layout-control');
 const columnCount = document.getElementById('column-count');
@@ -271,9 +276,77 @@ function showSpellingError() {
   spellingWorker?.terminate();
   spellingWorker = undefined;
   spellingRequest = undefined;
+  closeSpellingSuggestions();
+}
+
+function positionSpellingSuggestions() {
+  if (!suggestionRequest) return;
+  const { x, y } = suggestionRequest;
+  const viewport = window.visualViewport;
+  const left = viewport?.offsetLeft ?? 0;
+  const top = viewport?.offsetTop ?? 0;
+  const width = viewport?.width ?? window.innerWidth;
+  const height = viewport?.height ?? window.innerHeight;
+  spellingPanel.style.maxHeight = `${Math.min(height * .55, Math.max(0, height - 16))}px`;
+  const box = spellingPanel.getBoundingClientRect();
+  const right = left + width - 8;
+  const bottom = top + height - 8;
+  const proposedTop = y + 10 + box.height <= bottom ? y + 10 : y - box.height - 10;
+  spellingPanel.style.left = `${Math.max(left + 8, Math.min(x, right - box.width))}px`;
+  spellingPanel.style.top = `${Math.max(top + 8, Math.min(proposedTop, bottom - box.height))}px`;
+}
+
+function closeSpellingSuggestions(restoreFocus = false) {
+  const field = suggestionRequest?.field;
+  suggestionRequest = undefined;
+  spellingPanel.hidden = true;
+  if (restoreFocus) field?.focus({ preventScroll: true });
+}
+
+function openSpellingSuggestions(view, x, y) {
+  const { field, spelling } = view;
+  const offset = field.selectionStart;
+  const range = spelling?.text === field.value && offset === field.selectionEnd
+    ? spelling.ranges.find(([start, length]) => offset >= start && offset <= start + length)
+    : undefined;
+  if (!range || !spellingWorker) {
+    closeSpellingSuggestions();
+    return false;
+  }
+  const [start, length] = range;
+  const word = field.value.slice(start, start + length);
+  suggestionRequest = { id: ++spellingId, field, text: field.value, x, y };
+  spellingPanelWord.textContent = word;
+  spellingPanelStatus.textContent = 'Buscando alternativas…';
+  spellingPanelList.replaceChildren();
+  spellingPanelList.hidden = true;
+  spellingPanel.hidden = false;
+  positionSpellingSuggestions();
+  spellingWorker.postMessage({ id: suggestionRequest.id, language: spellingLanguage.value, word });
+  return true;
+}
+
+function renderSpellingSuggestions({ error, suggestions = [] }) {
+  if (suggestionRequest.field.value !== suggestionRequest.text) {
+    closeSpellingSuggestions();
+    return;
+  }
+  spellingPanelStatus.textContent = error ? 'No se pudieron consultar las alternativas.'
+    : suggestions.length ? '' : 'El diccionario no ofrece alternativas para esta palabra.';
+  spellingPanelList.replaceChildren(...suggestions.map(word => {
+    const option = document.createElement('li');
+    option.textContent = word;
+    return option;
+  }));
+  spellingPanelList.hidden = suggestions.length === 0;
+  positionSpellingSuggestions();
 }
 
 function receiveSpelling({ data }) {
+  if (data.id === suggestionRequest?.id) {
+    renderSpellingSuggestions(data);
+    return;
+  }
   const request = spellingRequest;
   if (data.id !== request?.id) return;
   if (data.error) {
@@ -313,6 +386,7 @@ function scheduleSpelling() {
 }
 
 function useSpellingLanguage() {
+  closeSpellingSuggestions();
   spellingWorker?.terminate();
   spellingWorker = undefined;
   spellingRequest = undefined;
@@ -335,6 +409,7 @@ function setColumns(nextParts, caret) {
     if (field.value !== value) field.value = value;
     updateLyricHighlight(view);
   });
+  if (suggestionRequest && suggestionRequest.field.value !== suggestionRequest.text) closeSpellingSuggestions();
   scheduleSpelling();
   if (!caret) return;
   let start = 0;
@@ -831,10 +906,22 @@ const highlightResize = new ResizeObserver(entries => {
 lyricViews.forEach(view => {
   const { field } = view;
   let before;
+  field.setAttribute('aria-keyshortcuts', 'Alt+ArrowDown');
   highlightResize.observe(field);
-  field.addEventListener('scroll', () => alignLyricHighlight(view));
+  field.addEventListener('scroll', () => {
+    alignLyricHighlight(view);
+    if (suggestionRequest?.field === field) closeSpellingSuggestions();
+  });
   field.addEventListener('focus', () => { activeLyricField = field; });
+  field.addEventListener('click', event => {
+    openSpellingSuggestions(view, event.clientX, event.clientY);
+  });
   field.addEventListener('keydown', event => {
+    if (event.altKey && !event.ctrlKey && !event.metaKey && !event.isComposing && event.key === 'ArrowDown') {
+      const { left, top } = field.getBoundingClientRect();
+      if (openSpellingSuggestions(view, left + 12, top + 12)) event.preventDefault();
+      return;
+    }
     if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.isComposing) return;
     const key = event.key.toLowerCase();
     if (key !== 'z' && key !== 'y') return;
@@ -851,6 +938,7 @@ lyricViews.forEach(view => {
     } else if (!event.isComposing) before = lyricSnapshot(getCaret(field));
   });
   field.addEventListener('input', event => {
+    if (suggestionRequest) closeSpellingSuggestions();
     if (event.isComposing) {
       updateLyricHighlight(view);
       return;
@@ -866,6 +954,14 @@ lyricViews.forEach(view => {
     before = undefined;
   });
 });
+document.getElementById('close-spelling-suggestions').addEventListener('click', () => closeSpellingSuggestions(true));
+document.addEventListener('pointerdown', event => {
+  if (suggestionRequest && !spellingPanel.contains(event.target) && !lyricFields.includes(event.target)) {
+    closeSpellingSuggestions();
+  }
+});
+window.addEventListener('resize', positionSpellingSuggestions);
+window.visualViewport?.addEventListener('resize', positionSpellingSuggestions);
 columnCount.addEventListener('change', () => renderLyrics());
 wideEditor.addEventListener('change', () => {
   const caret = document.activeElement === activeLyricField ? getCaret() : undefined;
@@ -884,6 +980,11 @@ spellingLanguage.addEventListener('change', () => {
 });
 saveButton.addEventListener('click', () => openSaveDialog());
 window.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && suggestionRequest) {
+    event.preventDefault();
+    closeSpellingSuggestions(true);
+    return;
+  }
   if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
     event.preventDefault();
     if (saveDialog.open) saveForm.requestSubmit();

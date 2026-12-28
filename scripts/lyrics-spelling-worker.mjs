@@ -17,11 +17,16 @@ async function fetchDictionary(language, part) {
   return new Uint8Array(await response.arrayBuffer());
 }
 
-self.addEventListener('message', async ({ data: { id, language, texts } }) => {
+self.addEventListener('message', async ({ data: { id, language, texts, word } }) => {
   if (!['es', 'gl'].includes(language)) return;
   try {
     checker ??= loadChecker(language);
     const spelling = await checker;
+    if (typeof word === 'string') {
+      const suggestions = [...new Set(spelling.suggest(word.normalize('NFC')))].slice(0, 5);
+      self.postMessage({ id, suggestions });
+      return;
+    }
     const checked = new Map();
     const ranges = texts.map(text => {
       const misspellings = [];

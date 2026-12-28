@@ -493,11 +493,12 @@ test('verse numbering continues across columns and is preserved by the Suno copy
   await expect(copy.getByLabel('Letra para copiar')).toHaveValue('[Verse 1]\nEntre a brétema\n[Verse 2]\nHai unha luz\n\n[Verse 3]\n');
 });
 
-test('Galician and Spanish spellcheck underline errors and preserve the original lyrics', async ({ page }) => {
+test('Galician and Spanish spellcheck offer alternatives without changing the lyrics', async ({ page }) => {
   await page.goto('/studio/crear-letras.html');
   const language = page.getByLabel('Idioma del corrector');
   const lyrics = page.getByLabel('Letra', { exact: true });
   const underlined = page.locator('.lyric-misspelling');
+  const suggestions = page.getByRole('region', { name: 'Sugerencias ortográficas' });
 
   await language.selectOption('gl');
   const galician = '[Estrofa 1]\nMañá irei á beiramar.\nBeiramarr.';
@@ -508,6 +509,16 @@ test('Galician and Spanish spellcheck underline errors and preserve the original
   await expect(lyrics).toHaveValue(galician);
   await expect(lyrics).toHaveAttribute('lang', 'gl');
   await expect(lyrics).toHaveAttribute('autocorrect', 'off');
+  const word = await underlined.first().boundingBox();
+  await page.mouse.click(word!.x + word!.width / 2, word!.y + word!.height / 2);
+  const galicianOption = suggestions.getByRole('listitem').filter({ hasText: /^Beiramar$/ });
+  await expect(galicianOption).toBeVisible();
+  await expect(suggestions).toBeInViewport();
+  await galicianOption.click();
+  await expect(lyrics).toHaveValue(galician);
+  await suggestions.getByRole('button', { name: 'Cerrar sugerencias' }).click();
+  await expect(suggestions).toBeHidden();
+  await expect(lyrics).toBeFocused();
 
   await language.selectOption('es');
   const spanish = '[Estrofa 1]\nLa canción empieza mañana.\nLa cansión.';
@@ -515,6 +526,15 @@ test('Galician and Spanish spellcheck underline errors and preserve the original
   await expect(underlined).toHaveText(['cansión']);
   await expect(lyrics).toHaveValue(spanish);
   await expect(lyrics).toHaveAttribute('lang', 'es');
+  await lyrics.evaluate((field: HTMLTextAreaElement) => {
+    const position = field.value.indexOf('cansión') + 2;
+    field.setSelectionRange(position, position);
+  });
+  await lyrics.press('Alt+ArrowDown');
+  await expect(suggestions.getByRole('listitem').filter({ hasText: /^canción$/ })).toBeVisible();
+  await expect(lyrics).toHaveValue(spanish);
+  await lyrics.press('Escape');
+  await expect(suggestions).toBeHidden();
 
   await language.selectOption('');
   await expect(underlined).toHaveCount(0);

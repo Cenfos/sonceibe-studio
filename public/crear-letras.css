@@ -128,6 +128,25 @@ textarea, .lyric-highlight {
 }
 .lyric-tag { color: #ff7786; }
 .lyric-misspelling { text-decoration: underline wavy #ff7786; text-underline-offset: .15em; }
+.spelling-suggestions {
+  position: fixed;
+  z-index: 4;
+  width: min(17rem, calc(100vw - 16px));
+  max-height: 45vh;
+  overflow: auto;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 6px 20px rgb(0 0 0 / .32);
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+.spelling-suggestions-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.spelling-suggestions-heading button { padding: 2px 8px; }
+.spelling-suggestions p { margin: 4px 0; color: var(--muted); }
+.spelling-suggestions ul { margin: 4px 0; padding-inline-start: 20px; }
+#spelling-suggestion-word { color: #ffafb9; }
 .has-lyric-highlights { color: transparent; caret-color: #e6ebf0; }
 .has-lyric-highlights::selection { color: transparent; background: #31596e; }
 
