@@ -153,6 +153,7 @@ textarea, .lyric-highlight {
 .synonym-search { display: grid; gap: 4px; margin-top: 8px; padding-top: 7px; border-top: 1px solid var(--border); }
 .synonym-search > div:first-of-type { display: flex; gap: 4px; }
 .synonym-search input { flex: 1; }
+#synonym-academy { color: var(--accent); justify-self: start; text-underline-offset: .15em; }
 .has-lyric-highlights { color: transparent; caret-color: #e6ebf0; }
 .has-lyric-highlights::selection { color: transparent; background: #31596e; }
 

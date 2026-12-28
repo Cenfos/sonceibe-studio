@@ -7,6 +7,14 @@ const publicAsset = name => new URL(`../public/crear-letras-corrector${name}`, i
 const license = (packageName, path = 'license') => readFile(new URL(path, import.meta.resolve(packageName)), 'utf8');
 const thesaurusSource = name => new URL(`../assets/lyrics-thesaurus/${name}`, import.meta.url);
 
+function utf8Thesaurus(source) {
+  const endOfHeader = source.indexOf(10);
+  if (endOfHeader < 1) throw new Error('El repertorio de sinónimos no tiene cabecera.');
+  const encoding = source.subarray(0, endOfHeader).toString('ascii').trim();
+  const entries = new TextDecoder(encoding, { fatal: true }).decode(source.subarray(endOfHeader + 1));
+  return `UTF-8\n${entries}`;
+}
+
 const dictionaries = [
   ['es', 'dictionary-es', 'RLA-ES · https://github.com/sbosio/rla-es'],
   ['gl', 'dictionary-gl', 'Proxecto Trasno · https://gitlab.com/proxecto-trasno/hunspell-gl'],
@@ -20,7 +28,7 @@ const notices = await Promise.all(dictionaries.map(async ([language, packageName
   await Promise.all([
     writeFile(publicAsset(`-${language}-aff.txt`), aff),
     writeFile(publicAsset(`-${language}-dic.txt`), dic),
-    writeFile(publicAsset(`-${language}-sinonimos.txt`), gunzipSync(thesaurus)),
+    writeFile(publicAsset(`-${language}-sinonimos-v2.txt`), utf8Thesaurus(gunzipSync(thesaurus))),
   ]);
   return `${packageName} · ${source}\n\n${await license(packageName)}`;
 }));

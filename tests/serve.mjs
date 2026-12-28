@@ -9,11 +9,12 @@ await build({ entryPoints: ['tests/browser-entry.tsx'], bundle: true, outfile: '
 const css = await postcss([tailwind('./tailwind.config.ts')]).process(await readFile('app/globals.css', 'utf8'), { from: 'app/globals.css' });
 await writeFile('tests/.generated/styles.css', css.css);
 createServer(async (request, response) => {
-  if (request.url === '/bundle.js' || request.url === '/styles.css') {
-    response.setHeader('Content-Type', request.url.endsWith('.js') ? 'text/javascript' : 'text/css');
-    response.end(await readFile(`tests/.generated${request.url}`));
-  } else if (/^\/studio\/crear-letras(?:\.(?:html|css|js|webp)|-corrector(?:\.js|-(?:es|gl)-(?:aff|dic|sinonimos)\.txt))$/.test(request.url || '')) {
-    const file = request.url.slice('/studio/'.length);
+  const pathname = new URL(request.url, 'http://localhost').pathname;
+  if (pathname === '/bundle.js' || pathname === '/styles.css') {
+    response.setHeader('Content-Type', pathname.endsWith('.js') ? 'text/javascript' : 'text/css');
+    response.end(await readFile(`tests/.generated${pathname}`));
+  } else if (/^\/studio\/crear-letras(?:\.(?:html|css|js|webp)|-corrector(?:\.js|-(?:es|gl)-(?:aff|dic|sinonimos-v2)\.txt))$/.test(pathname)) {
+    const file = pathname.slice('/studio/'.length);
     const type = {
       html: 'text/html; charset=utf-8',
       css: 'text/css; charset=utf-8',
@@ -23,6 +24,6 @@ createServer(async (request, response) => {
     }[file.split('.').pop()];
     response.setHeader('Content-Type', type);
     response.end(await readFile(`public/${file}`));
-  } else if (request.url?.startsWith('/api/')) { response.setHeader('Content-Type', 'application/json'); response.end('{}'); }
+  } else if (pathname.startsWith('/api/')) { response.setHeader('Content-Type', 'application/json'); response.end('{}'); }
   else { response.setHeader('Content-Type', 'text/html'); response.end('<!doctype html><html class="dark"><head><link rel="stylesheet" href="/styles.css"></head><body><div id="root"></div><script src="/bundle.js"></script></body></html>'); }
 }).listen(4174, '127.0.0.1');

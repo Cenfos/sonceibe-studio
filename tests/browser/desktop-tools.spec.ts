@@ -602,20 +602,49 @@ test('clicking ordinary lyric words shows synonyms in Galician and Spanish', asy
   const synonyms = dictionary.locator('#synonym-list');
 
   await language.selectOption('gl');
-  await lyrics.fill('camiño');
+  await lyrics.fill('camiños');
   await lyrics.click({ position: { x: 27, y: 22 } });
-  await expect(query).toHaveValue('camiño');
+  await expect(query).toHaveValue('camiños');
+  await expect(dictionary.locator('#synonym-status')).toHaveText('Galnet · camiño');
   await expect(synonyms.getByText('ruta', { exact: true })).toBeVisible();
   await query.fill('fogar');
   await dictionary.getByRole('button', { name: 'Buscar', exact: true }).click();
   await expect(synonyms.getByText('morada', { exact: true })).toBeVisible();
-  await expect(lyrics).toHaveValue('camiño');
+  await expect(dictionary.getByRole('link', { name: /Real Academia Galega/ })).toHaveAttribute(
+    'href', 'https://academia.gal/dicionario/-/termo/sinonimos/fogar',
+  );
+  await expect(lyrics).toHaveValue('camiños');
 
   await language.selectOption('es');
   await lyrics.fill('casa');
   await lyrics.click({ position: { x: 27, y: 22 } });
   await expect(synonyms.getByText('vivienda', { exact: true })).toBeVisible();
+  await query.fill('canciones');
+  await dictionary.getByRole('button', { name: 'Buscar', exact: true }).click();
+  await expect(synonyms.getByText('melodía', { exact: true })).toBeVisible();
+  await expect(dictionary.locator('#synonym-status')).toHaveText('OpenThesaurus · canción');
+  await expect(dictionary.getByRole('link', { name: /Consultar en la RAE/ })).toHaveAttribute(
+    'href', 'https://dle.rae.es/canci%C3%B3n',
+  );
   await expect(lyrics).toHaveValue('casa');
+});
+
+test('a failed synonym download leaves orthographic alternatives and the academy link available', async ({ page }) => {
+  await page.route('**/crear-letras-corrector-gl-sinonimos-v2.txt', route => route.fulfill({
+    contentType: 'text/html',
+    body: '<!doctype html><title>Accede a Studio</title>',
+  }));
+  await page.goto('/studio/crear-letras.html');
+  await page.getByLabel('Idioma del corrector').selectOption('gl');
+  const lyrics = page.getByLabel('Letra', { exact: true });
+  await lyrics.fill('Beiramarr');
+  const word = await page.locator('.lyric-misspelling').boundingBox();
+  await page.mouse.click(word!.x + word!.width / 2, word!.y + word!.height / 2);
+  const dictionary = page.getByRole('region', { name: 'Diccionario' });
+  await expect(dictionary.getByText('Beiramar', { exact: true })).toBeVisible();
+  await expect(dictionary.getByText('No se pudo cargar el repertorio de sinónimos.')).toBeVisible();
+  await expect(dictionary.getByRole('link', { name: /Real Academia Galega/ })).toBeVisible();
+  await expect(lyrics).toHaveValue('Beiramarr');
 });
 
 test('a saved export can be played, reopened as edits, or imported from a PC folder as video', async ({ page }, testInfo) => {

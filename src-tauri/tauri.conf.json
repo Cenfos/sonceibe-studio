@@ -13,10 +13,10 @@
       "../public/crear-letras-corrector.js",
       "../public/crear-letras-corrector-es-aff.txt",
       "../public/crear-letras-corrector-es-dic.txt",
-      "../public/crear-letras-corrector-es-sinonimos.txt",
+      "../public/crear-letras-corrector-es-sinonimos-v2.txt",
       "../public/crear-letras-corrector-gl-aff.txt",
       "../public/crear-letras-corrector-gl-dic.txt",
-      "../public/crear-letras-corrector-gl-sinonimos.txt",
+      "../public/crear-letras-corrector-gl-sinonimos-v2.txt",
       "../public/crear-letras-corrector-licencias.txt"
     ]
   },

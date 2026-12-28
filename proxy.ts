@@ -5,6 +5,8 @@ import { studioPath, studioRequestOrigin } from '@/lib/studio-paths';
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname.replace(/^\/studio(?=\/|$)/, '') || '/';
   if (path.startsWith('/api/studio-auth/')) return NextResponse.next();
+  // These two static files contain only the licensed, public synonym repertories.
+  if (/^\/crear-letras-corrector-(?:es|gl)-sinonimos-v2\.txt$/.test(path)) return NextResponse.next();
   let session = null;
   let authenticated = false;
   if (isStudioAccessConfigured()) {

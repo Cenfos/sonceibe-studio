@@ -13,7 +13,7 @@ async function loadChecker(language) {
 }
 
 async function fetchDictionary(language, part) {
-  const response = await fetch(`./crear-letras-corrector-${language}-${part}.txt`);
+  const response = await fetch(`./crear-letras-corrector-${language}-${part}.txt`, { redirect: 'error' });
   if (!response.ok) throw new Error('No se pudo cargar el diccionario.');
   return new Uint8Array(await response.arrayBuffer());
 }
@@ -23,9 +23,9 @@ function wordKey(word, language) {
 }
 
 async function loadThesaurus(language) {
-  const bytes = await fetchDictionary(language, 'sinonimos');
-  const encoding = new TextDecoder().decode(bytes.subarray(0, bytes.indexOf(10))).trim();
-  const lines = new TextDecoder(encoding).decode(bytes).split(/\r?\n/);
+  const bytes = await fetchDictionary(language, 'sinonimos-v2');
+  const lines = new TextDecoder('utf-8', { fatal: true }).decode(bytes).split(/\r?\n/);
+  if (lines[0] !== 'UTF-8') throw new Error('Formato de sinónimos incorrecto.');
   const entries = new Map();
   let index = 1;
   while (index < lines.length) {
@@ -42,7 +42,37 @@ async function loadThesaurus(language) {
     }
     entries.set(key, synonyms);
   }
+  if (!entries.size) throw new Error('El repertorio de sinónimos está vacío.');
   return entries;
+}
+
+function findSynonyms(entries, word, language) {
+  const key = wordKey(word, language);
+  const candidates = new Set([key]);
+  // The thesauri index entries by lemma, so try regular plural and participle forms too.
+  if (key.endsWith('ces')) candidates.add(key.slice(0, -3) + 'z');
+  if (key.endsWith('es')) {
+    const singular = key.slice(0, -2);
+    candidates.add(singular);
+    if (language === 'es' && /[aeiou]n$/.test(singular)) {
+      candidates.add(`${singular.slice(0, -2)}${singular.at(-2)}\u0301n`.normalize('NFC'));
+    }
+  }
+  if (/[aeiouáéíóú]s$/.test(key) || (language === 'gl' && key.endsWith('ns'))) {
+    candidates.add(key.slice(0, -1));
+  }
+  for (const candidate of [...candidates]) {
+    const participle = candidate.match(/^([\p{L}]+)(ad|id)[oa]$/u);
+    if (participle) {
+      const [, root, ending] = participle;
+      for (const suffix of ending === 'ad' ? ['ar'] : ['er', 'ir']) candidates.add(root + suffix);
+    }
+  }
+  for (const candidate of candidates) {
+    const synonyms = entries.get(candidate);
+    if (synonyms?.size) return { synonyms: [...synonyms].slice(0, 10), lemma: candidate === key ? undefined : candidate };
+  }
+  return { synonyms: [] };
 }
 
 self.addEventListener('message', async ({ data: { id, language, texts, word, synonym, accepted = [] } }) => {
@@ -51,7 +81,7 @@ self.addEventListener('message', async ({ data: { id, language, texts, word, syn
     try {
       thesaurus ??= loadThesaurus(language);
       const entries = await thesaurus;
-      self.postMessage({ id, synonyms: [...(entries.get(wordKey(synonym, language)) ?? [])].slice(0, 10) });
+      self.postMessage({ id, ...findSynonyms(entries, synonym, language) });
     } catch {
       thesaurus = undefined;
       self.postMessage({ id, error: true });

@@ -15,6 +15,8 @@ En el editor web, **Abrir en Studio** crea un proyecto con el título y los vers
 
 **Estrofa** inserta la siguiente marca numerada, como `[Estrofa 1]` o `[Estrofa 2]`. Al copiar para Suno se convierten en `[Verse 1]` y `[Verse 2]`. El selector **Corrector** permite revisar en gallego o español mientras escribes. Pulsa cualquier palabra para consultar sinónimos, o coloca el cursor sobre ella y pulsa **Alt+↓**. Las palabras subrayadas en rojo también muestran alternativas ortográficas. **Ignorar en esta letra** quita el subrayado en el borrador actual. **Guardar en mi diccionario** reconoce la palabra en tus otros borradores del mismo idioma. Ambas opciones se guardan en este dispositivo y se pueden deshacer en el mismo panel. Las correcciones las haces tú.
 
+El panel indica la fuente de los sinónimos que muestra, Galnet para gallego u OpenThesaurus para español. **Consultar en la Real Academia Galega** o **Consultar en la RAE** abre la entrada oficial en el navegador.
+
 ## Compilar
 
 Instalar Rust estable MSVC, herramientas C++ de Visual Studio y WebView2. Instalar CLI con `cargo install tauri-cli --version "^2" --locked`.

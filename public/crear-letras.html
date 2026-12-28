@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="dark">
   <title>Crear letras · SonCeibe Studio</title>
-  <link rel="stylesheet" href="crear-letras.css">
-  <script src="crear-letras.js" defer></script>
+  <link rel="stylesheet" href="crear-letras.css?v=2">
+  <script src="crear-letras.js?v=2" defer></script>
 </head>
 <body>
   <main>
@@ -119,9 +119,10 @@
     <form id="synonym-search" class="synonym-search">
       <label for="synonym-word">Sinónimos</label>
       <div>
-        <input id="synonym-word" type="text" autocomplete="off" spellcheck="false">
+        <input id="synonym-word" type="text" maxlength="100" autocomplete="off" spellcheck="false">
         <button type="submit">Buscar</button>
       </div>
+      <a id="synonym-academy" target="_blank" rel="noopener noreferrer" hidden></a>
       <div aria-live="polite">
         <p id="synonym-status"></p>
         <ul id="synonym-list" hidden></ul>

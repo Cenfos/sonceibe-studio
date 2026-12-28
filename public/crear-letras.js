@@ -34,12 +34,13 @@ const synonymForm = document.getElementById('synonym-search');
 const synonymWord = document.getElementById('synonym-word');
 const synonymStatus = document.getElementById('synonym-status');
 const synonymList = document.getElementById('synonym-list');
+const synonymAcademy = document.getElementById('synonym-academy');
 const spellingKey = 'sonceibe-lyrics-spelling-v1';
 let spellingWorker;
 let spellingTimer;
 let spellingRequest;
 let suggestionRequest;
-let synonymRequestId;
+let synonymRequest;
 let spellingId = 0;
 let lookupLanguage = 'es';
 let personalWords = new Set();
@@ -314,7 +315,7 @@ function positionSpellingSuggestions() {
 function closeSpellingSuggestions(restoreFocus = false) {
   const field = suggestionRequest?.field;
   suggestionRequest = undefined;
-  synonymRequestId = undefined;
+  synonymRequest = undefined;
   spellingPanel.hidden = true;
   if (restoreFocus) field?.focus({ preventScroll: true });
 }
@@ -424,12 +425,25 @@ function openSpellingSuggestions(view, x, y) {
 function lookUpSynonyms() {
   if (!suggestionRequest) return;
   const synonym = synonymWord.value.trim();
-  synonymRequestId = ++spellingId;
+  synonymRequest = { id: ++spellingId, word: synonym };
   synonymList.replaceChildren();
   synonymList.hidden = true;
   synonymStatus.textContent = synonym ? 'Buscando sinónimos…' : 'Escribe una palabra para buscar.';
+  updateSynonymAcademyLink();
   positionSpellingSuggestions();
-  if (synonym) sendSpellingRequest({ id: synonymRequestId, language: lookupLanguage, synonym });
+  if (synonym) sendSpellingRequest({ id: synonymRequest.id, language: lookupLanguage, synonym });
+}
+
+function updateSynonymAcademyLink(term = synonymWord.value) {
+  const word = localWordKey(term);
+  synonymAcademy.hidden = !/[\p{L}\p{M}]/u.test(word);
+  if (synonymAcademy.hidden) return;
+  const encoded = encodeURIComponent(word);
+  const galician = lookupLanguage === 'gl';
+  synonymAcademy.textContent = galician ? 'Consultar en la Real Academia Galega ↗' : 'Consultar en la RAE ↗';
+  synonymAcademy.href = galician
+    ? `https://academia.gal/dicionario/-/termo/sinonimos/${encoded}`
+    : `https://dle.rae.es/${encoded}`;
 }
 
 function displayWords(list, words) {
@@ -453,10 +467,13 @@ function renderSpellingSuggestions({ error, suggestions = [] }) {
 }
 
 function receiveSpelling({ data }) {
-  if (data.id === synonymRequestId && suggestionRequest) {
+  if (data.id === synonymRequest?.id && suggestionRequest) {
     const synonyms = data.synonyms ?? [];
-    synonymStatus.textContent = data.error ? 'No se pudieron consultar los sinónimos.'
-      : synonyms.length ? '' : 'El diccionario no ofrece sinónimos para esta palabra.';
+    const source = lookupLanguage === 'gl' ? 'Galnet' : 'OpenThesaurus';
+    synonymStatus.textContent = data.error ? 'No se pudo cargar el repertorio de sinónimos.'
+      : synonyms.length ? (data.lemma ? `${source} · ${data.lemma}` : source)
+        : `No hay coincidencias en ${source}.`;
+    if (data.lemma && synonymRequest.word === synonymWord.value.trim()) updateSynonymAcademyLink(data.lemma);
     displayWords(synonymList, synonyms);
     return;
   }
@@ -493,7 +510,7 @@ function receiveSpelling({ data }) {
 function sendSpellingRequest(request) {
   try {
     if (!spellingWorker) {
-      spellingWorker = new Worker('crear-letras-corrector.js');
+      spellingWorker = new Worker('crear-letras-corrector.js?v=2');
       spellingWorker.addEventListener('message', receiveSpelling);
       spellingWorker.addEventListener('error', event => {
         event.preventDefault();
@@ -1098,6 +1115,7 @@ synonymForm.addEventListener('submit', event => {
   event.preventDefault();
   lookUpSynonyms();
 });
+synonymWord.addEventListener('input', () => updateSynonymAcademyLink());
 document.addEventListener('pointerdown', event => {
   if (suggestionRequest && !spellingPanel.contains(event.target) && !lyricFields.includes(event.target)) {
     closeSpellingSuggestions();
