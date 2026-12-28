@@ -510,7 +510,7 @@ test('Galician and Spanish spellcheck offer alternatives without changing the ly
   await expect(lyrics).toHaveAttribute('lang', 'gl');
   await expect(lyrics).toHaveAttribute('autocorrect', 'off');
   const word = await underlined.first().boundingBox();
-  await page.mouse.click(word!.x + word!.width / 2, word!.y + word!.height / 2);
+  await page.mouse.dblclick(word!.x + word!.width / 2, word!.y + word!.height / 2);
   const galicianOption = suggestions.getByRole('listitem').filter({ hasText: /^Beiramar$/ });
   await expect(galicianOption).toBeVisible();
   await expect(suggestions).toBeInViewport();
@@ -593,7 +593,7 @@ test('the personal dictionary persists and ignoring a word only affects its draf
   await expect(lyrics).toHaveValue(text);
 });
 
-test('clicking ordinary lyric words shows synonyms in Galician and Spanish', async ({ page }) => {
+test('double-clicking lyric words selects them and shows synonyms in Galician and Spanish', async ({ page }) => {
   await page.goto('/studio/crear-letras.html');
   const lyrics = page.getByLabel('Letra', { exact: true });
   const language = page.getByLabel('Idioma del corrector');
@@ -602,8 +602,12 @@ test('clicking ordinary lyric words shows synonyms in Galician and Spanish', asy
   const synonyms = dictionary.locator('#synonym-list');
 
   await language.selectOption('gl');
-  await lyrics.fill('camiños');
+  await lyrics.fill('camiños do mar');
   await lyrics.click({ position: { x: 27, y: 22 } });
+  await expect(dictionary).toBeHidden();
+  await lyrics.dblclick({ position: { x: 27, y: 22 } });
+  await expect.poll(() => lyrics.evaluate((field: HTMLTextAreaElement) =>
+    field.value.slice(field.selectionStart, field.selectionEnd).trimEnd())).toBe('camiños');
   await expect(query).toHaveValue('camiños');
   await expect(dictionary.locator('#synonym-status')).toHaveText('Galnet · camiño');
   await expect(synonyms.getByText('ruta', { exact: true })).toBeVisible();
@@ -613,11 +617,13 @@ test('clicking ordinary lyric words shows synonyms in Galician and Spanish', asy
   await expect(dictionary.getByRole('link', { name: /Real Academia Galega/ })).toHaveAttribute(
     'href', 'https://academia.gal/dicionario/-/termo/sinonimos/fogar',
   );
-  await expect(lyrics).toHaveValue('camiños');
+  await expect(lyrics).toHaveValue('camiños do mar');
+  await lyrics.click({ position: { x: 27, y: 22 } });
+  await expect(dictionary).toBeHidden();
 
   await language.selectOption('es');
   await lyrics.fill('casa');
-  await lyrics.click({ position: { x: 27, y: 22 } });
+  await lyrics.dblclick({ position: { x: 27, y: 22 } });
   await expect(synonyms.getByText('vivienda', { exact: true })).toBeVisible();
   await query.fill('canciones');
   await dictionary.getByRole('button', { name: 'Buscar', exact: true }).click();
@@ -639,7 +645,7 @@ test('a failed synonym download leaves orthographic alternatives and the academy
   const lyrics = page.getByLabel('Letra', { exact: true });
   await lyrics.fill('Beiramarr');
   const word = await page.locator('.lyric-misspelling').boundingBox();
-  await page.mouse.click(word!.x + word!.width / 2, word!.y + word!.height / 2);
+  await page.mouse.dblclick(word!.x + word!.width / 2, word!.y + word!.height / 2);
   const dictionary = page.getByRole('region', { name: 'Diccionario' });
   await expect(dictionary.getByText('Beiramar', { exact: true })).toBeVisible();
   await expect(dictionary.getByText('No se pudo cargar el repertorio de sinónimos.')).toBeVisible();

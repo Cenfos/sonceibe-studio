@@ -320,12 +320,15 @@ function closeSpellingSuggestions(restoreFocus = false) {
   if (restoreFocus) field?.focus({ preventScroll: true });
 }
 
-function wordAtCaret(field) {
-  const offset = field.selectionStart;
-  if (offset !== field.selectionEnd) return;
-  for (const match of field.value.matchAll(/\[[^\]\r\n]*\]|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu)) {
+function wordAtSelection(field) {
+  const { selectionStart: offset, selectionEnd: end, value } = field;
+  const selected = value.slice(offset, end).trimEnd();
+  for (const match of value.matchAll(/\[[^\]\r\n]*\]|[\p{L}\p{M}]+(?:['’][\p{L}\p{M}]+)*/gu)) {
     if (match.index > offset) return;
-    if (!match[0].startsWith('[') && offset <= match.index + match[0].length) return match;
+    if (match[0].startsWith('[')) continue;
+    if (offset === end ? offset <= match.index + match[0].length : match.index === offset && selected === match[0]) {
+      return match;
+    }
   }
 }
 
@@ -401,7 +404,7 @@ function updateWordChoice(personal) {
 
 function openSpellingSuggestions(view, x, y) {
   const { field, spelling } = view;
-  const match = wordAtCaret(field);
+  const match = wordAtSelection(field);
   if (!match) {
     closeSpellingSuggestions();
     return false;
@@ -1067,7 +1070,8 @@ lyricViews.forEach(view => {
     if (suggestionRequest?.field === field) closeSpellingSuggestions();
   });
   field.addEventListener('focus', () => { activeLyricField = field; });
-  field.addEventListener('click', event => {
+  field.addEventListener('click', () => closeSpellingSuggestions());
+  field.addEventListener('dblclick', event => {
     openSpellingSuggestions(view, event.clientX, event.clientY);
   });
   field.addEventListener('keydown', event => {
