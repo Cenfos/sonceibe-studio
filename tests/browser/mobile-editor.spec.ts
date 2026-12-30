@@ -63,7 +63,7 @@ test('phone edits lyrics, orders photos and preserves per-photo framing', async 
   await page.getByRole('button', { name: 'Eliminar foto 2', exact: true }).click();
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect.poll(async () => (await page.evaluate(() => window.studioTest.savedProjects()))[0].settings.background.imageClips.length).toBe(1);
-  await page.locator('input[type="file"][multiple]').setInputFiles(Array.from({ length: 7 }, (_, i) => ({ name: `foto-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(original!.split(',')[1], 'base64') })));
+  await page.getByLabel('Añadir fotos al montaje', { exact: true }).setInputFiles(Array.from({ length: 7 }, (_, i) => ({ name: `foto-${i}.png`, mimeType: 'image/png', buffer: Buffer.from(original!.split(',')[1], 'base64') })));
   await expect(page.getByRole('article')).toHaveCount(8);
   await expect.poll(async () => (await page.evaluate(() => window.studioTest.savedProjects()))[0].settings.background.imageClips.length).toBe(8);
   await page.reload(); await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();

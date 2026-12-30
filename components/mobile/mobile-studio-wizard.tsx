@@ -383,7 +383,7 @@ export function MobileStudioWizard() {
                   <h2 className="font-medium">Añade fotos</h2>
                   <p className="mt-1 text-sm text-muted-foreground">Puedes elegir varias, ordenar la secuencia y encuadrar cada foto. Si usas un vídeo, añadir fotos lo sustituye como fondo.</p>
                 </div>
-                <input ref={photosInputRef} type="file" accept="image/*" multiple className="hidden" onChange={loadPhotos} />
+                <input ref={photosInputRef} type="file" accept="image/*" multiple aria-label="Añadir fotos al montaje" className="hidden" onChange={loadPhotos} />
                 <Button className="w-full gap-2 h-12" onClick={() => photosInputRef.current?.click()} disabled={busy}>
                   <Images className="h-4 w-4" />
                   {hasPhotos ? 'Añadir más fotos' : 'Elegir fotos'}

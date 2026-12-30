@@ -1,9 +1,15 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import type { Project } from '../../lib/types';
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/'); await page.evaluate(() => window.studioTest.seed()); await page.goto('/?ui');
 });
+
+async function setTimelineScale(page: Page) {
+  const zoom = page.getByRole('slider', { name: 'Zoom horizontal', exact: true });
+  await zoom.fill('20');
+  await expect(zoom).toHaveValue('20');
+}
 
 test('duplicate from home keeps audio after deleting the original', async ({ page }) => {
   await page.getByRole('button', { name: 'Opciones de Prueba Studio', exact: true }).click();
@@ -25,6 +31,7 @@ test('duplicate from home keeps audio after deleting the original', async ({ pag
 
 test('one drag is one undo; versions survive reload and restore', async ({ page }) => {
   await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
+  await setTimelineScale(page);
   const lyric = page.getByRole('group', { name: 'Letra 1', exact: true });
   await lyric.scrollIntoViewIfNeeded();
   await expect(lyric).toBeVisible();
@@ -49,6 +56,7 @@ test('one drag is one undo; versions survive reload and restore', async ({ page 
 
 test('keyboard edges, photo intervals, zoom, and ruler after horizontal scrolling', async ({ page }) => {
   await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
+  await setTimelineScale(page);
   await page.getByRole('slider', { name: 'Final de Foto puntual 1', exact: true }).focus();
   await page.keyboard.press('Alt+ArrowLeft');
   await expect(page.getByRole('spinbutton', { name: 'Final de selección' })).toHaveValue('9.99');
@@ -70,6 +78,7 @@ test('keyboard edges, photo intervals, zoom, and ruler after horizontal scrollin
 
 test('photo border snaps to an existing playhead; cancellation does not edit the project', async ({ page }) => {
   await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
+  await setTimelineScale(page);
   await page.getByRole('slider', { name: 'Cursor de reproducción', exact: true }).scrollIntoViewIfNeeded();
   const ruler = (await page.getByRole('slider', { name: 'Cursor de reproducción', exact: true }).boundingBox())!;
   await page.mouse.click(ruler.x + 120, ruler.y + 10); // 6 s at 20 px/s
