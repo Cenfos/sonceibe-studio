@@ -17,6 +17,7 @@ type Track = 'lyrics' | 'imageClips' | 'photoClips';
 type Selection = { track: Track; id: string };
 const IMAGE_DRAG_TYPE = 'application/x-sonceibe-image-index';
 const ROW_HEIGHT = 28;
+const END_PADDING = 48; // Room for the final ruler label at the fitted zoom.
 
 export function Timeline() {
   const { currentProject, updateLyric, addLyric, deleteLyric, duplicateLyric, updateBackground, updateSettings, setTab } = useStore();
@@ -66,10 +67,10 @@ export function Timeline() {
   const clipsFor = (track: Track) => track === 'lyrics' ? lyrics : track === 'imageClips' ? imageClips : photoClips;
   const selected = selection ? clipsFor(selection.track).find(clip => clip.id === selection.id) : undefined;
   const visualDuration = Math.max(duration, ...lyrics.map(line => line.end), ...imageClips.map(clip => clip.end), ...photoClips.map(clip => clip.end), 1);
-  const fitScale = Math.max(0.01, Math.min(200, (viewportWidth - 24) / visualDuration));
+  const fitScale = Math.max(0.01, Math.min(200, (viewportWidth - END_PADDING) / visualDuration));
   const hasManualZoom = manualZoom !== null && manualZoom.projectId === currentProject?.id;
   const pxPerSec = hasManualZoom ? manualZoom.scale : fitScale;
-  const totalWidth = Math.max(visualDuration * pxPerSec + 24, viewportWidth);
+  const totalWidth = Math.max(visualDuration * pxPerSec + END_PADDING, viewportWidth);
   const peaks = useMemo(() => audio.audioBuffer ? generateWaveformPeaks(audio.audioBuffer, 2000) : [], [audio.audioBuffer]);
 
   useEffect(() => {
