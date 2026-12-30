@@ -1,6 +1,6 @@
 # Studio para Windows
 
-La aplicación Tauri 2 abre Studio en WebView2 y conserva su propia sesión. **Actualizar Studio**, en el inicio, recarga la versión web publicada. Las funciones del editor reciben los cambios al abrir la aplicación o pulsar ese botón. Una actualización del instalador es necesaria cuando cambia el programa de Windows.
+La aplicación Tauri 2 carga la versión web publicada de Studio en WebView2 y conserva su propia sesión. Los cambios del editor están disponibles al volver a abrir la aplicación. Cuando cambia el programa de Windows, descarga e instala el nuevo instalador desde el enlace **Windows** de la portada.
 
 ## Vídeos y letras en el PC
 
@@ -37,6 +37,6 @@ Al publicar una nueva versión, compilar con el workflow **Windows installer**, 
 
 Las respuestas de descarga son privadas y sin caché. Sin instalador, la ruta devuelve 503; ante un fallo de almacenamiento, devuelve 502 sin revelar credenciales. La aplicación de escritorio utiliza https://sonceibe-studio.vercel.app.
 
-El instalador necesita un certificado de firma de Windows para distribuirse firmado. Las actualizaciones del programa de Windows siguen el flujo de publicación del instalador. El editor de vídeo obtiene sus cambios mediante la actualización descrita arriba.
+El instalador necesita un certificado de firma de Windows para distribuirse firmado.
 
 Referencia: https://v2.tauri.app/distribute/windows-installer/

@@ -90,7 +90,7 @@ test('new project uses an in-page form when browser prompts are unsupported', as
   await page.evaluate(() => { window.prompt = () => { throw new Error('prompt() is not supported.'); }; });
   await page.getByRole('button', { name: 'Nuevo Proyecto', exact: true }).click();
   await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'SonCeibe Studio', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'De tu canción al vídeo final', level: 1 })).toBeVisible();
   await page.getByRole('button', { name: 'Nuevo', exact: true }).click();
   await page.getByLabel('Título de la canción (opcional)').fill('Mi canción nueva');
   await page.getByLabel('Título de la canción (opcional)').press('Enter');

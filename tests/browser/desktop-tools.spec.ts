@@ -15,16 +15,16 @@ async function openLyricsInSpanish(page: Page) {
   await page.locator('#page-language').selectOption('es');
 }
 
-test('the Windows home offers an update action and opens an editor that saves lyrics locally', async ({ page }) => {
+test('the Studio home links to the Windows installer and opens an editor that saves lyrics locally', async ({ page }) => {
   page.on('dialog', dialog => dialog.accept());
   await page.addInitScript(() => {
     // Exercise the file-download fallback used when the system's save picker is unavailable.
     Object.defineProperty(window, 'showSaveFilePicker', { value: undefined });
   });
   await page.goto('/?ui');
-  const updated = page.waitForEvent('load');
-  await page.getByRole('button', { name: 'Actualizar Studio', exact: true }).click();
-  await updated;
+  const studioLinks = page.getByRole('navigation', { name: 'Enlaces de Studio' });
+  await expect(studioLinks.getByRole('link', { name: 'Windows', exact: true })).toHaveAttribute('href', '/studio/download/windows');
+  await expect(studioLinks.getByText('Actualizar Studio', { exact: true })).toHaveCount(0);
   const createLyrics = page.getByRole('link', { name: 'Crear letras', exact: true });
   const newProject = page.getByRole('button', { name: 'Nuevo Proyecto', exact: true });
   const [lyricsButton, projectButton] = await Promise.all([createLyrics.boundingBox(), newProject.boundingBox()]);

@@ -7,7 +7,7 @@ import { AccountMenu } from '@/components/account-menu';
 import { studioPath, SONCEIBE_HOME } from '@/lib/studio-paths';
 import { parseLrcLyrics, parseTxtLyrics } from '@/lib/lyrics-utils';
 
-import { ArrowRight, Download, ExternalLink, Plus, MoreVertical, Trash2, HardDrive, FolderOpen, Copy, Monitor, Film, RefreshCw } from 'lucide-react';
+import { ArrowRight, Download, ExternalLink, Plus, MoreVertical, Trash2, HardDrive, FolderOpen, Copy, Monitor, Film } from 'lucide-react';
 import Image from 'next/image';
 import { SONCEIBE_LOGO_DATA_URL } from '@/lib/sonceibe-logo-data';
 import { useStore } from '@/lib/store';
@@ -31,6 +31,8 @@ import { ProjectCard, projectCardDetails, projectGrid } from './project-card';
 import { VideoLibrary } from './video-library';
 
 const PENDING_LYRICS_KEY = 'sonceibe-pending-lyrics-v1';
+
+const libraryTabClass = 'min-h-11 min-w-0 gap-1.5 whitespace-normal rounded-lg px-2 py-2 text-xs leading-tight hover:text-foreground data-[state=active]:bg-accent data-[state=active]:text-primary sm:px-3 sm:text-sm';
 
 export interface HomePageProps {
   projectTab: string;
@@ -151,7 +153,7 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
   };
 
   return (
-    <div className="h-full overflow-y-auto scrollbar-thin bg-background">
+    <div className="studio-home h-full overflow-y-auto scrollbar-thin bg-background text-foreground">
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-md">
           <DialogHeader>
@@ -170,70 +172,95 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
           </form>
         </DialogContent>
       </Dialog>
-      <header className="border-b border-border bg-card/30">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-5 sm:px-8 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex items-center gap-3">
-            <Image src={SONCEIBE_LOGO_DATA_URL} alt="Son Ceibe" width={44} height={44} unoptimized className="rounded-lg object-contain" />
-            <div><h1 className="text-xl font-bold tracking-tight sm:text-2xl">SonCeibe Studio</h1><p className="text-xs text-muted-foreground">Tu espacio para crear vídeos musicales</p></div>
+      <header className="border-b border-border bg-background/80">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:px-8 sm:py-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Image src={SONCEIBE_LOGO_DATA_URL} alt="" width={42} height={42} unoptimized className="h-9 w-9 shrink-0 object-contain sm:h-[42px] sm:w-[42px]" />
+            <p className="flex flex-wrap items-baseline gap-x-2">
+              <span className="studio-home-display text-xl text-[var(--studio-copper)] sm:text-2xl">Son Ceibe</span>
+              <span className="text-sm font-semibold text-foreground">Studio</span>
+            </p>
           </div>
           <nav aria-label="Enlaces de Studio" className="flex flex-wrap items-center gap-1 sm:gap-2">
-            <Button variant="ghost" size="sm" className="gap-2" onClick={() => {
-              if (!navigator.onLine) { toast.info('Conéctate a internet para actualizar Studio.'); return; }
-              window.location.reload();
-            }}><RefreshCw className="h-4 w-4" />Actualizar Studio</Button>
-            <Button variant="outline" size="sm" className="gap-2" asChild><a href={studioPath('/download/windows')}><Download className="h-4 w-4" />Windows</a></Button>
-            <Button variant="ghost" size="sm" className="gap-2" asChild><a href={SONCEIBE_HOME}><ExternalLink className="h-4 w-4" />SonCeibe.es</a></Button>
-            <AccountMenu />
+            <Button variant="ghost" size="sm" className="gap-1.5 px-2.5 text-muted-foreground" asChild>
+              <a href={studioPath('/download/windows')}><Download className="h-4 w-4" />Windows</a>
+            </Button>
+            <Button variant="ghost" size="sm" className="gap-1.5 px-2.5 text-muted-foreground" asChild>
+              <a href={SONCEIBE_HOME}><ExternalLink className="h-4 w-4" />SonCeibe.es</a>
+            </Button>
+            <AccountMenu compact />
           </nav>
         </div>
       </header>
-      <main className="mx-auto max-w-6xl space-y-9 px-4 py-7 sm:px-8 sm:py-10">
-        <section aria-labelledby="home-intro" className="relative grid gap-5 overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7 lg:grid-cols-[minmax(0,1fr)_13rem] lg:items-center lg:gap-8">
+      <main className="mx-auto max-w-7xl space-y-8 px-4 pb-8 pt-5 sm:space-y-10 sm:px-8 sm:pt-8">
+        <section aria-labelledby="home-intro" className="relative isolate grid gap-5 overflow-hidden rounded-[1.25rem] border border-border bg-[#0d1722] p-5 shadow-[0_20px_60px_#03090f66] sm:p-8 md:grid-cols-[minmax(0,1fr)_15rem] md:items-end lg:gap-12 lg:px-11 lg:py-10">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-y-0 right-0 -z-10 w-full md:w-[75%]">
+            <Image src={studioPath('/studio-costa.webp')} alt="" fill unoptimized loading="eager" fetchPriority="high" className="object-cover object-right" />
+          </div>
+          <div aria-hidden="true" className="studio-home-hero-shade pointer-events-none absolute inset-0 -z-10" />
           <div className="min-w-0">
-            <h2 id="home-intro" className="text-2xl font-semibold tracking-tight sm:text-3xl">De tu canción al vídeo final</h2>
-            <p className="mt-3 max-w-3xl text-sm leading-6 text-muted-foreground sm:text-base sm:leading-7">
-              Empieza con una canción, tus fotos o un vídeo del móvil. Añade y sincroniza letras, ajusta el encuadre y mezcla el sonido. Exporta el vídeo completo o un Reel en MP4, en vertical u horizontal.
+            <h1 id="home-intro" className="studio-home-display text-[clamp(2rem,4.6vw,4rem)] leading-[1.07] tracking-[-0.035em]">
+              De tu canción <span className="block text-primary">al vídeo final</span>
+            </h1>
+            <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/90 sm:text-base">
+              Monta tus fotos o vídeos al ritmo de una canción, sincroniza la letra y exporta el vídeo completo o un Reel en MP4.
             </p>
-            <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+            <div className="mt-5 flex flex-wrap gap-2.5 sm:mt-7">
               {retryLyrics && <Button size="lg" variant="outline" onClick={() => void openPreparedLyrics()}>Reintentar abrir la letra</Button>}
-              <Button size="lg" onClick={handleCreateProject} className="gap-2"><Plus className="h-5 w-5" />Nuevo Proyecto</Button>
-              <Button size="lg" variant="outline" className="gap-2" disabled={!pickerReady} onClick={openFromDevice}><FolderOpen className="h-5 w-5" />Abrir proyecto .scs</Button>
+              <Button size="lg" onClick={handleCreateProject} className="h-11 flex-1 gap-2 rounded-lg bg-[var(--studio-gold)] px-4 font-semibold text-[#201610] hover:bg-[#ffce96] sm:flex-none">
+                <Plus className="h-5 w-5" />Nuevo Proyecto
+              </Button>
+              <Button size="lg" variant="outline" className="h-11 flex-1 gap-2 rounded-lg border-[#556779] bg-[#0d1926] px-4 sm:flex-none" disabled={!pickerReady} onClick={openFromDevice}>
+                <FolderOpen className="h-5 w-5 text-primary" />Abrir proyecto .scs
+              </Button>
               <input ref={importInputRef} type="file" aria-label="Archivo de proyecto .scs" accept=".scs,application/json" className="hidden" onChange={handleProjectImport} />
             </div>
           </div>
           <Button
             asChild
             variant="outline"
-            className="h-auto min-h-[4rem] w-full gap-3 rounded-xl border-2 border-[#b87a4b] bg-gradient-to-br from-[#112d48] to-[#201c27] px-4 py-2.5 text-base font-semibold text-[#ffe2be] hover:border-[#edb77b] hover:from-[#193e5d] hover:to-[#292130] hover:text-[#fff2de] focus-visible:ring-[#edb77b] sm:w-fit lg:min-h-[9.5rem] lg:w-full lg:flex-col lg:gap-2 lg:py-4 lg:text-lg"
+            className="group h-auto min-h-[4.25rem] w-full justify-start gap-3 rounded-xl border-2 border-[#b87a4b] bg-gradient-to-br from-[#112d48] to-[#201c27] px-3 py-2.5 text-[#ffe2be] shadow-lg hover:border-[#edb77b] hover:from-[#193e5d] hover:to-[#292130] hover:text-[#fff2de] focus-visible:ring-[#edb77b] md:min-h-[5.25rem] md:px-4"
           >
-            <a href={studioPath('/crear-letras.html')} onClick={() => {
+            <a href={studioPath('/crear-letras.html')} aria-labelledby="create-lyrics-label" aria-describedby="create-lyrics-description" onClick={() => {
               try { sessionStorage.setItem('sonceibe-lyrics-account', userId); } catch { /* Saving to a file is still available. */ }
             }}>
-              <Image src={SONCEIBE_LOGO_DATA_URL} alt="" width={64} height={64} unoptimized className="h-10 w-10 shrink-0 object-contain lg:h-16 lg:w-16" />
-              <span className="inline-flex items-center gap-2">Crear letras <ArrowRight className="h-4 w-4" aria-hidden="true" /></span>
+              <Image src={SONCEIBE_LOGO_DATA_URL} alt="" width={48} height={48} unoptimized className="h-9 w-9 shrink-0 object-contain md:h-11 md:w-11" />
+              <span className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+                <span id="create-lyrics-label" className="text-base font-semibold md:text-lg">Crear letras</span>
+                <span id="create-lyrics-description" className="whitespace-normal text-xs font-normal text-[#e3c9b0]">Editor TXT y LRC</span>
+              </span>
+              <ArrowRight className="h-4 w-4 shrink-0 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden="true" />
             </a>
           </Button>
         </section>
-        <section>
-          <div className="flex items-start justify-between gap-3 mb-5">
-            <h2 className="text-xl font-semibold">Tus proyectos</h2>
-            <Button variant="ghost" size="sm" onClick={handleCreateProject} className="gap-1">
+        <section aria-labelledby="home-projects">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <h2 id="home-projects" className="studio-home-display text-2xl text-primary sm:text-3xl">Tus proyectos</h2>
+            <Button variant="ghost" size="sm" onClick={handleCreateProject} className="gap-1.5 text-primary">
               <Plus className="h-4 w-4" />
               Nuevo
             </Button>
           </div>
 
           <Tabs value={projectTab} onValueChange={setProjectTab}>
-            <TabsList aria-label="Biblioteca de Studio" className="grid h-auto w-full max-w-xl grid-cols-3">
-              <TabsTrigger value="studio" className="gap-1.5 py-2"><Monitor className="h-4 w-4" />En Studio</TabsTrigger>
-              <TabsTrigger value="device" className="min-w-0 gap-1.5 whitespace-normal px-2 py-2"><HardDrive className="h-4 w-4 shrink-0" />En este dispositivo</TabsTrigger>
-              <TabsTrigger value="videos" className="min-w-0 gap-1.5 whitespace-normal px-2 py-2"><Film className="h-4 w-4 shrink-0" />Vídeos guardados</TabsTrigger>
+            <TabsList aria-label="Biblioteca de Studio" className="grid h-auto w-full max-w-xl grid-cols-3 gap-1 rounded-xl border border-border bg-card p-1">
+              <TabsTrigger value="studio" className={libraryTabClass}><Monitor className="h-4 w-4 shrink-0" />En Studio</TabsTrigger>
+              <TabsTrigger value="device" className={libraryTabClass}><HardDrive className="h-4 w-4 shrink-0" />En este dispositivo</TabsTrigger>
+              <TabsTrigger value="videos" className={libraryTabClass}><Film className="h-4 w-4 shrink-0" />Vídeos guardados</TabsTrigger>
             </TabsList>
             <TabsContent value="studio" className="mt-4 space-y-4">
-              <p className="text-sm text-muted-foreground">{projects.length} {projects.length === 1 ? 'proyecto reciente' : 'proyectos recientes'} en este navegador</p>
+              {projects.length > 0 && <p className="text-sm text-muted-foreground">{projects.length} {projects.length === 1 ? 'proyecto reciente' : 'proyectos recientes'} en este navegador</p>}
               {projects.length > MAX_RECENT_PROJECTS && <div role="status" className="space-y-2 rounded-lg border p-3 text-sm"><p>Se han recuperado {projects.length} proyectos. Guarda o descarta los más antiguos para conservar {MAX_RECENT_PROJECTS} recientes.</p><Button variant="outline" onClick={() => void trimRecentProjects()}>Revisar proyectos antiguos</Button></div>}
               <div className={projectGrid}>
-                {projects.length === 0 && <div className="col-span-full rounded-xl border border-dashed border-border bg-card/30 px-5 py-10 text-center"><FolderOpen className="mx-auto mb-3 h-8 w-8 text-muted-foreground" /><h3 className="font-medium">Tu próximo vídeo empieza aquí</h3><p className="mt-2 text-sm text-muted-foreground">Crea un proyecto nuevo o abre un archivo .scs para continuar trabajando.</p></div>}
+                {projects.length === 0 && (
+                  <div className="col-span-full flex items-start gap-4 rounded-xl border border-dashed border-input bg-card/60 px-4 py-6 sm:items-center sm:px-6">
+                    <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg border border-border bg-muted text-primary"><FolderOpen className="h-5 w-5" aria-hidden="true" /></span>
+                    <div>
+                      <h3 className="font-semibold">Tu próximo vídeo empieza aquí</h3>
+                      <p className="mt-1 text-sm text-muted-foreground">Los proyectos recientes que crees o abras aparecerán aquí.</p>
+                    </div>
+                  </div>
+                )}
                 {projects.map(project => (
                   <ProjectCard
                     key={project.id}

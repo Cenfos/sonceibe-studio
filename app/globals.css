@@ -4,25 +4,26 @@
 
 @layer base {
   :root {
+    /* Text and link colors from Son Ceibe. */
     --background: 222 22% 8%;
-    --foreground: 210 20% 92%;
+    --foreground: 41.5 28.9% 91.2%;
     --card: 222 18% 11%;
-    --card-foreground: 210 20% 92%;
+    --card-foreground: var(--foreground);
     --popover: 222 20% 12%;
-    --popover-foreground: 210 20% 92%;
-    --primary: 199 89% 48%;
-    --primary-foreground: 0 0% 100%;
+    --popover-foreground: var(--foreground);
+    --primary: 199.4 83.2% 67.3%;
+    --primary-foreground: 212 43% 9%;
     --secondary: 222 14% 18%;
-    --secondary-foreground: 210 20% 92%;
+    --secondary-foreground: var(--foreground);
     --muted: 222 14% 16%;
-    --muted-foreground: 215 14% 55%;
-    --accent: 199 80% 42%;
-    --accent-foreground: 0 0% 100%;
+    --muted-foreground: 43.3 9.5% 62.7%;
+    --accent: 207 42% 23%;
+    --accent-foreground: var(--foreground);
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
     --border: 222 14% 20%;
     --input: 222 14% 22%;
-    --ring: 199 89% 48%;
+    --ring: var(--primary);
     --radius: 0.5rem;
 
     --track-audio: 199 89% 48%;
@@ -47,6 +48,33 @@
     font-feature-settings: "cv11", "ss01";
     font-variation-settings: normal;
     overflow: hidden;
+  }
+}
+
+.studio-home {
+  --background: 213 39% 8%;
+  --card: 213 32% 12%;
+  --muted: 214 27% 14%;
+  --border: 213 23% 23%;
+  --input: 213 22% 27%;
+  --studio-copper: #db703b;
+  --studio-gold: #edb77b;
+  background-image: linear-gradient(160deg, #142333 0%, transparent 35rem);
+}
+
+.studio-home-display {
+  font-family: 'Uncial Antiqua', Georgia, serif;
+}
+
+.studio-home-hero-shade {
+  background:
+    linear-gradient(90deg, #0d1722 4%, #0d1722 27%, #0d1722ed 44%, #0d172246 73%, #0d172219),
+    linear-gradient(0deg, #0d1722b3, transparent 56%);
+}
+
+@media (max-width: 767px) {
+  .studio-home-hero-shade {
+    background: linear-gradient(155deg, #0d1722 8%, #0d1722db 42%, #0d1722a8 72%, #0d1722);
   }
 }
 

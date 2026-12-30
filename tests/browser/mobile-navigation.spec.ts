@@ -27,7 +27,7 @@ test.describe('mobile text and Back', () => {
     await expect(dialog).not.toBeVisible();
     await page.getByRole('button', { name: 'Volver a proyectos', exact: true }).click();
     await dialog.getByRole('button', { name: 'Salir del proyecto', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'SonCeibe Studio', exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'De tu canción al vídeo final', level: 1 })).toBeVisible();
     await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
     await page.getByRole('button', { name: 'Estilo', exact: true }).click();
     await expect(page.getByLabel('Tamaño de la letra', { exact: true })).toHaveValue('90');
