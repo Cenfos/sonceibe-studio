@@ -28,7 +28,7 @@ interface PropertiesPanelProps {
 }
 
 export function PropertiesPanel({ mobileOpen = false, onMobileClose, onTabSelected }: PropertiesPanelProps) {
-  const { activeTab, setTab, currentProject } = useStore();
+  const { activeTab, setTab, currentProject, updateSettings } = useStore();
   const [width, setWidth] = useState(576);
   const [maxWidth, setMaxWidth] = useState(960);
   const [guided, setGuided] = useState(true);
@@ -43,13 +43,25 @@ export function PropertiesPanel({ mobileOpen = false, onMobileClose, onTabSelect
     if (typeof step === 'number') setGuideStep(step);
   };
   useEffect(() => {
-    const openReelGuide = () => {
+    const showGuide = (step: number) => {
       previousTab.current = 'text';
-      setTab('text'); setGuided(true); setGuideStep(1);
+      setTab('text'); setGuided(true); setGuideStep(step);
+    };
+    const openReelGuide = () => showGuide(1);
+    const openAudioGuide = () => showGuide(0);
+    const openLyricsGuide = () => {
+      updateSettings({ editingTarget: 'full' });
+      showGuide(1);
     };
     window.addEventListener('sonceibe:reel-guide', openReelGuide);
-    return () => window.removeEventListener('sonceibe:reel-guide', openReelGuide);
-  }, [setTab]);
+    window.addEventListener('sonceibe:audio-guide', openAudioGuide);
+    window.addEventListener('sonceibe:lyrics-guide', openLyricsGuide);
+    return () => {
+      window.removeEventListener('sonceibe:reel-guide', openReelGuide);
+      window.removeEventListener('sonceibe:audio-guide', openAudioGuide);
+      window.removeEventListener('sonceibe:lyrics-guide', openLyricsGuide);
+    };
+  }, [setTab, updateSettings]);
   const drag = useRef<{ x: number; width: number } | null>(null);
   useEffect(() => {
     const maximum = () => Math.max(288, window.innerWidth - 480);

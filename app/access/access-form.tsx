@@ -98,7 +98,7 @@ export default function AccessForm({ initialToken, initialType, initialMode, des
       <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-2xl">
         <div className="flex items-center gap-3 mb-6">
           <div className="h-11 w-11 rounded-xl bg-primary/15 flex items-center justify-center"><Music2 className="h-5 w-5 text-primary" /></div>
-          <div><p className="text-sm text-muted-foreground">SonCeibe Studio</p><h1 className="text-xl font-semibold">{titles[mode]}</h1></div>
+          <div><p className="text-sm text-[var(--studio-copper)]">SonCeibe Studio</p><h1 className="studio-display text-xl text-primary">{titles[mode]}</h1></div>
         </div>
         <p className="text-sm text-muted-foreground mb-5">
           {mode === 'signup' ? 'Tu espacio para crear. Elige el nombre que quieras y verifica tu correo para empezar.' :
@@ -124,4 +124,3 @@ export default function AccessForm({ initialToken, initialType, initialMode, des
     </main>
   );
 }
-

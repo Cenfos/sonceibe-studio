@@ -4,27 +4,29 @@
 
 @layer base {
   :root {
-    /* Text and link colors from Son Ceibe. */
-    --background: 222 22% 8%;
+    /* Son Ceibe palette, also used by the standalone lyrics editor. */
+    --background: 213 39% 8%;
     --foreground: 41.5 28.9% 91.2%;
-    --card: 222 18% 11%;
+    --card: 213 32% 12%;
     --card-foreground: var(--foreground);
-    --popover: 222 20% 12%;
+    --popover: 213 31% 15%;
     --popover-foreground: var(--foreground);
     --primary: 199.4 83.2% 67.3%;
     --primary-foreground: 212 43% 9%;
-    --secondary: 222 14% 18%;
+    --secondary: 213 27% 19%;
     --secondary-foreground: var(--foreground);
-    --muted: 222 14% 16%;
+    --muted: 214 27% 14%;
     --muted-foreground: 43.3 9.5% 62.7%;
     --accent: 207 42% 23%;
     --accent-foreground: var(--foreground);
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-    --border: 222 14% 20%;
-    --input: 222 14% 22%;
+    --border: 213 23% 23%;
+    --input: 213 22% 27%;
     --ring: var(--primary);
     --radius: 0.5rem;
+    --studio-copper: #db703b;
+    --studio-gold: #edb77b;
 
     --track-audio: 199 89% 48%;
     --track-lyrics: 280 70% 60%;
@@ -52,17 +54,10 @@
 }
 
 .studio-home {
-  --background: 213 39% 8%;
-  --card: 213 32% 12%;
-  --muted: 214 27% 14%;
-  --border: 213 23% 23%;
-  --input: 213 22% 27%;
-  --studio-copper: #db703b;
-  --studio-gold: #edb77b;
   background-image: linear-gradient(160deg, #142333 0%, transparent 35rem);
 }
 
-.studio-home-display {
+.studio-display {
   font-family: 'Uncial Antiqua', Georgia, serif;
 }
 

@@ -177,7 +177,7 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
           <div className="flex min-w-0 items-center gap-2.5">
             <Image src={SONCEIBE_LOGO_DATA_URL} alt="" width={42} height={42} unoptimized className="h-9 w-9 shrink-0 object-contain sm:h-[42px] sm:w-[42px]" />
             <p className="flex flex-wrap items-baseline gap-x-2">
-              <span className="studio-home-display text-xl text-[var(--studio-copper)] sm:text-2xl">Son Ceibe</span>
+              <span className="studio-display text-xl text-[var(--studio-copper)] sm:text-2xl">Son Ceibe</span>
               <span className="text-sm font-semibold text-foreground">Studio</span>
             </p>
           </div>
@@ -199,7 +199,7 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
           </div>
           <div aria-hidden="true" className="studio-home-hero-shade pointer-events-none absolute inset-0 -z-10" />
           <div className="min-w-0">
-            <h1 id="home-intro" className="studio-home-display text-[clamp(2rem,4.6vw,4rem)] leading-[1.07] tracking-[-0.035em]">
+            <h1 id="home-intro" className="studio-display text-[clamp(2rem,4.6vw,4rem)] leading-[1.07] tracking-[-0.035em]">
               De tu canción <span className="block text-primary">al vídeo final</span>
             </h1>
             <p className="mt-4 max-w-md text-sm leading-relaxed text-foreground/90 sm:text-base">
@@ -235,7 +235,7 @@ export function HomePage({ projectTab, setProjectTab, selectedProjects, setSelec
         </section>
         <section aria-labelledby="home-projects">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 id="home-projects" className="studio-home-display text-2xl text-primary sm:text-3xl">Tus proyectos</h2>
+            <h2 id="home-projects" className="studio-display text-2xl text-primary sm:text-3xl">Tus proyectos</h2>
             <Button variant="ghost" size="sm" onClick={handleCreateProject} className="gap-1.5 text-primary">
               <Plus className="h-4 w-4" />
               Nuevo

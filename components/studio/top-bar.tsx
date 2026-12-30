@@ -8,8 +8,6 @@ import {
   Download,
   Undo2,
   Redo2,
-  Upload,
-  FileText,
   Hand,
   HardDrive,
   MoreVertical,
@@ -22,17 +20,8 @@ import {
 import { useStore } from '@/lib/store';
 import { SONCEIBE_LOGO_DATA_URL } from '@/lib/sonceibe-logo-data';
 import { useAudioEngineContext } from '@/lib/audio-engine-context';
-import { useStudioUserId } from '@/lib/studio-user-context';
-import { LOCAL_AUDIO_URL, saveProjectAudio } from '@/lib/local-media-storage';
 import { hasExternalCopy } from '@/lib/recent-projects';
-import { isDefaultProjectTitle, PENDING_PROJECT_TITLE_KEY, titleFromAudioFilename } from '@/lib/project-title';
-import {
-  cleanLyricsText,
-  cleanParsedLyrics,
-  parseTxtLyrics,
-  parseLrcLyrics,
-  readLyricsFile,
-} from '@/lib/lyrics-utils';
+import { PENDING_PROJECT_TITLE_KEY } from '@/lib/project-title';
 import { LyricsSyncDialog } from './lyrics/lyrics-sync-dialog';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -44,8 +33,7 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { toast } from 'sonner';
+import { useCallback, useEffect, useState } from 'react';
 import { ProjectVersions } from './project-versions';
 
 export function TopBar() {
@@ -55,23 +43,17 @@ export function TopBar() {
     setExportOpen,
     setSettingsOpen,
     updateSettings,
-    setLyrics,
-    setTab,
     undo,
     redo,
     undoStack,
     redoStack,
     autoSaveStatus,
     lastAutoSavedAt,
-    saveVersion,
     saveProjectFile,
     externalCopies,
   } = useStore();
-  const userId = useStudioUserId();
   const audio = useAudioEngineContext();
   const [lyricsSyncOpen, setLyricsSyncOpen] = useState(false);
-  const audioInputRef = useRef<HTMLInputElement>(null);
-  const lyricsInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!currentProject) return;
@@ -105,101 +87,12 @@ export function TopBar() {
   }, [handleSaveProject]);
 
 
-  const handleAudioUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file || !currentProject) return;
-
-    try {
-      await saveVersion('Antes de reemplazar el audio');
-      await audio.loadFile(file);
-      await saveProjectAudio(userId, currentProject.id, file);
-      const derivedTitle = isDefaultProjectTitle(currentProject.settings.title)
-        ? titleFromAudioFilename(file.name)
-        : undefined;
-      updateSettings({
-        audioName: file.name,
-        audioUrl: LOCAL_AUDIO_URL,
-        ...(derivedTitle ? { title: derivedTitle } : {}),
-      });
-      toast.success(`MP3 cargado y guardado en este equipo: ${file.name}`);
-    } catch (error) {
-      console.error('Failed to load or persist audio:', error);
-      toast.error('No se pudo guardar la versión anterior o el nuevo audio. Los ajustes guardados se conservan.');
-    } finally {
-      e.target.value = '';
-    }
-  };
-
-  const handleLyricsUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    try {
-      const imported = await readLyricsFile(file);
-      const duration = audio.duration || currentProject?.settings.audioDuration || 0;
-      const isLrc = imported.format === 'lrc';
-
-      let parsedLyrics;
-      let removedLines = 0;
-      let removedChordMarks = 0;
-
-      if (isLrc) {
-        const cleaned = cleanParsedLyrics(parseLrcLyrics(imported.text));
-        parsedLyrics = cleaned.lyrics;
-        removedLines = cleaned.removedLines;
-        removedChordMarks = cleaned.removedChordMarks;
-      } else {
-        const cleaned = cleanLyricsText(imported.text);
-        parsedLyrics = parseTxtLyrics(cleaned.text, duration);
-        removedLines = cleaned.removedLines;
-        removedChordMarks = cleaned.removedChordMarks;
-      }
-
-      const sungLines = parsedLyrics.filter((line) => line.text.trim().length > 0);
-      if (sungLines.length === 0) {
-        toast.error('El archivo no contiene líneas de letra utilizables');
-        return;
-      }
-
-      setLyrics(parsedLyrics);
-      setTab('lyrics');
-
-      const formatLabel = imported.format.toUpperCase();
-      const cleanupCount = removedLines + removedChordMarks;
-      const cleanupMessage = cleanupCount > 0
-        ? ` · Limpieza: ${removedLines} línea${removedLines !== 1 ? 's' : ''} y ${removedChordMarks} anotaci${removedChordMarks !== 1 ? 'ones' : 'ón'}`
-        : '';
-
-      if (isLrc) {
-        toast.success(`Letra ${formatLabel} cargada y sincronizada${cleanupMessage}`);
-      } else if (duration > 0) {
-        toast.success(`${formatLabel} convertido a letra limpia: ${sungLines.length} líneas${cleanupMessage}`);
-        toast.info('El documento no contiene tiempos. Sincronízalo escuchando la canción y pulsando ESPACIO.');
-        setLyricsSyncOpen(true);
-      } else {
-        toast.success(`${formatLabel} convertido a letra limpia: ${sungLines.length} líneas${cleanupMessage}`);
-        toast.info('Carga un MP3 para poder sincronizar la letra con la música');
-      }
-    } catch (error) {
-      console.error('Failed to load lyrics:', error);
-      toast.error(error instanceof Error ? error.message : 'No se pudo cargar el archivo de letra');
-    } finally {
-      e.target.value = '';
-    }
-  };
-
-  useEffect(() => {
-    const upload = () => audioInputRef.current?.click();
-    window.addEventListener('sonceibe:upload-audio', upload);
-    return () => window.removeEventListener('sonceibe:upload-audio', upload);
-  }, []);
-
   const hasLyrics = (currentProject?.settings.lyrics.length ?? 0) > 0;
   const hasAudio = (audio.duration || currentProject?.settings.audioDuration || 0) > 0;
 
   return (
     <>
-      <header className="studio-topbar h-14 shrink-0 flex items-center justify-between px-4 border-b border-border bg-card/50 backdrop-blur-sm">
+      <header className="studio-topbar h-14 shrink-0 flex items-center justify-between px-4 border-b border-border bg-card">
         <div className="flex items-center gap-2 min-w-0">
           <Button
             variant="ghost"
@@ -209,14 +102,14 @@ export function TopBar() {
             aria-label="Volver al inicio de SonCeibe Studio"
             title="Inicio de SonCeibe Studio"
           >
-            <span className="flex h-7 w-7 overflow-hidden items-center justify-center rounded-lg bg-primary/20 ring-1 ring-primary/40">
+            <span className="flex h-7 w-7 items-center justify-center">
               <img
                 src={SONCEIBE_LOGO_DATA_URL}
                 alt=""
                 className="h-full w-full object-contain"
               />
             </span>
-            <span className="hidden 2xl:inline">Inicio Studio</span>
+            <span className="studio-display hidden text-[var(--studio-copper)] 2xl:inline">Son Ceibe</span>
           </Button>
 
           <Button variant="ghost" size="sm" className="h-9 gap-1.5 px-2 shrink-0" asChild>
@@ -297,43 +190,6 @@ export function TopBar() {
           <Button variant="outline" size="sm" onClick={() => void handleSaveProject()} aria-label="Guardar proyecto .scs" className="gap-1.5"><Save className="h-4 w-4" /><span className="studio-action-label hidden xl:inline">Guardar proyecto</span></Button>
           <ProjectVersions />
           <AccountMenu compact />
-          <input
-            ref={audioInputRef}
-            type="file"
-            accept=".mp3,audio/*"
-            className="hidden"
-            onChange={handleAudioUpload}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => audioInputRef.current?.click()}
-            className="studio-mobile-icon-only gap-1.5"
-            aria-label="Cargar MP3"
-          >
-            <Upload className="h-4 w-4" />
-            <span className="studio-action-label hidden xl:inline">Cargar MP3</span>
-          </Button>
-
-          <input
-            ref={lyricsInputRef}
-            type="file"
-            accept=".txt,.lrc,.odt,.docx,.rtf,.html,.htm,.md,.markdown,text/plain,application/rtf,application/vnd.oasis.opendocument.text,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-            className="hidden"
-            onChange={handleLyricsUpload}
-          />
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => lyricsInputRef.current?.click()}
-            className="studio-mobile-icon-only gap-1.5"
-            title="TXT, LRC, ODT, DOCX, RTF, HTML o Markdown"
-            aria-label="Cargar letra"
-          >
-            <FileText className="h-4 w-4" />
-            <span className="studio-action-label hidden xl:inline">Cargar letra</span>
-          </Button>
-
           <Button
             variant="outline"
             size="sm"
@@ -353,7 +209,7 @@ export function TopBar() {
                 <Button
                   variant="default"
                   size="sm"
-                  className="studio-mobile-icon-only gap-1.5"
+                  className="studio-mobile-icon-only gap-1.5 bg-[var(--studio-gold)] text-[#201610] hover:bg-[#ffce96]"
                   onClick={handleExport}
                   disabled={!currentProject}
                   aria-label="Exportar"

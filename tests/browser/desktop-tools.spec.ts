@@ -35,7 +35,10 @@ test('the Studio home links to the Windows installer and opens an editor that sa
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(createLyrics).toBeInViewport({ ratio: 1 });
   await createLyrics.click();
-  await expect(page.getByRole('heading', { name: 'Crear letras', exact: true })).toBeVisible();
+  const lyricsHeading = page.getByRole('heading', { name: 'Crear letras', exact: true });
+  await expect(lyricsHeading).toBeVisible();
+  await expect(lyricsHeading).toHaveCSS('color', 'rgb(102, 196, 241)');
+  expect(await page.evaluate(async () => (await document.fonts.load('16px "Uncial Antiqua"')).some(font => font.status === 'loaded'))).toBe(true);
   await expect(page.locator('#page-language')).toHaveValue('gl');
   await expect(page.getByRole('heading', { name: 'Os teus borradores', exact: true })).toBeVisible();
   await page.getByLabel('Título', { exact: true }).fill('Cantiga de proba');

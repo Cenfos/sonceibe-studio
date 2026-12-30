@@ -7,7 +7,6 @@ import { useStore } from '@/lib/store';
 import { useAudioEngineContext } from '@/lib/audio-engine-context';
 import { formatTime } from '@/lib/format';
 import {
-  readFileWithEncoding,
   parseTxtLyrics,
   parseLrcLyrics,
   exportToTxt,
@@ -100,7 +99,6 @@ function FullLyricsEditor() {
   const [tapSyncIndex, setTapSyncIndex] = useState(0);
   const [shiftOpen, setShiftOpen] = useState(false);
   const [shiftValue, setShiftValue] = useState(0);
-  const fileRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
@@ -257,16 +255,6 @@ function FullLyricsEditor() {
   const pauseTapSync = () => audio.pause();
   const resumeTapSync = () => audio.play();
 
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const text = await readFileWithEncoding(file);
-    if (file.name.endsWith('.lrc')) setLyrics(parseLrcLyrics(text));
-    else setLyrics(parseTxtLyrics(text, duration));
-    setImportMode(null);
-    if (fileRef.current) fileRef.current.value = '';
-  };
-
   const handleImport = () => {
     if (!pastedText.trim()) return;
     if (importMode === 'txt' || importMode === 'manual') setLyrics(parseTxtLyrics(pastedText, duration));
@@ -342,9 +330,8 @@ function FullLyricsEditor() {
         </div>
         <div className="p-3 space-y-2 border-b border-border bg-card/60">
           <p className="text-xs text-muted-foreground">Pon cada acorde antes de la palabra: <code>[F]cun luar [G]que [C]aloumiña</code>.</p>
-          <input ref={fileRef} type="file" accept=".txt,.lrc" className="hidden" onChange={handleFileUpload} />
-          <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => fileRef.current?.click()}>
-            <Upload className="h-4 w-4" /> Subir archivo TXT/LRC
+          <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => window.dispatchEvent(new Event('sonceibe:lyrics-guide'))}>
+            <Upload className="h-4 w-4" /> Cargar archivo desde la guía
           </Button>
           <Button variant="outline" size="sm" className="w-full justify-start gap-2" onClick={() => { setImportMode('txt'); setPastedText(''); }}>
             <FileText className="h-4 w-4" /> Pegar texto (TXT)

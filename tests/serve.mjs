@@ -13,13 +13,14 @@ createServer(async (request, response) => {
   if (pathname === '/bundle.js' || pathname === '/styles.css') {
     response.setHeader('Content-Type', pathname.endsWith('.js') ? 'text/javascript' : 'text/css');
     response.end(await readFile(`tests/.generated${pathname}`));
-  } else if (pathname === '/studio/studio-costa.webp' || /^\/studio\/crear-letras(?:\.(?:html|css|js|webp)|-corrector(?:\.js|-(?:es|gl)-(?:aff|dic|sinonimos-v2)\.txt))$/.test(pathname)) {
+  } else if (['/studio/studio-costa.webp', '/studio/uncial-antiqua.woff2'].includes(pathname) || /^\/studio\/crear-letras(?:\.(?:html|css|js|webp)|-corrector(?:\.js|-(?:es|gl)-(?:aff|dic|sinonimos-v2)\.txt))$/.test(pathname)) {
     const file = pathname.slice('/studio/'.length);
     const type = {
       html: 'text/html; charset=utf-8',
       css: 'text/css; charset=utf-8',
       js: 'text/javascript; charset=utf-8',
       webp: 'image/webp',
+      woff2: 'font/woff2',
       txt: 'text/plain; charset=utf-8',
     }[file.split('.').pop()];
     response.setHeader('Content-Type', type);

@@ -263,7 +263,7 @@ export function MobileStudioWizard() {
     <>
       <MobileOrientationGate />
       <div className="mobile-studio-wizard h-[100dvh] overflow-y-auto bg-background">
-        <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-border bg-card">
           <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-start gap-2 px-3 py-3">
             <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={requestProjectExit} aria-label="Volver a proyectos">
               <Home className="h-5 w-5" />
@@ -312,7 +312,7 @@ export function MobileStudioWizard() {
               <StepIcon className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-xl font-semibold">{steps[step].label}</h1>
+              <h1 className="studio-display text-xl text-primary">{steps[step].label}</h1>
               <p className="text-xs text-muted-foreground">Empieza con una canción o con un vídeo del móvil</p>
             </div>
           </div>

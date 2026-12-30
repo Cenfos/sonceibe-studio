@@ -208,6 +208,16 @@ test('video guide offers optional lyrics between audio and format and imports TX
   await page.reload();
   await page.getByRole('heading', { name: 'Prueba Studio', exact: true }).click();
   const guide = page.getByRole('region', { name: 'Creación guiada de vídeo' });
+  await expect(page.locator('.studio-topbar input[type="file"]')).toHaveCount(0);
+  await guide.getByLabel('Archivo de audio de la guía').evaluate(async (input: HTMLInputElement) => {
+    const audio = await window.studioTest.getProjectAudio('owner', 'fixture');
+    if (!audio) throw new Error('Missing fixture audio');
+    const selection = new DataTransfer();
+    selection.items.add(new File([audio], 'guia.wav', { type: 'audio/wav' }));
+    input.files = selection.files;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  await expect(guide.getByText('Audio listo: guia.wav')).toBeVisible();
   await guide.getByRole('button', { name: 'Continuar', exact: true }).click();
   await expect(guide.getByRole('button', { name: '2. Letra', exact: true })).toHaveAttribute('aria-current', 'step');
   await guide.getByRole('button', { name: 'Continuar sin letra', exact: true }).click();
@@ -226,6 +236,8 @@ test('video guide offers optional lyrics between audio and format and imports TX
   await expect.poll(() => page.evaluate(async () => (await window.studioTest.savedProjects())[0].settings.lyrics[0].start)).toBe(2);
   await guide.getByRole('button', { name: 'Abrir editor de letra', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Letra 1', exact: true })).toContainText('Letra con tempo');
+  await page.getByRole('button', { name: 'Cargar archivo desde la guía', exact: true }).click();
+  await expect(guide.getByRole('button', { name: '2. Letra', exact: true })).toHaveAttribute('aria-current', 'step');
 });
 
 test('Reel lyrics sync only the selected audio and persist separately from project lyrics', async ({ page }) => {
